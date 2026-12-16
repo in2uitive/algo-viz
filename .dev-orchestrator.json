@@ -1,0 +1,13 @@
+{
+  "checks": [
+    {
+      "name": "node-types",
+      "command": "npm run typecheck"
+    },
+    {
+      "name": "node-tests",
+      "command": "npm test"
+    }
+  ],
+  "ignore": []
+}
