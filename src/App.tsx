@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DpView } from './components/DpView';
 import { HashingView } from './components/HashingView';
 import { SortingView } from './components/SortingView';
 
@@ -7,7 +8,7 @@ type ModuleTab = 'sorting' | 'hashing' | 'dp';
 const TABS: readonly { id: ModuleTab; label: string; enabled: boolean }[] = [
   { id: 'sorting', label: 'Sorting', enabled: true },
   { id: 'hashing', label: 'Hashing', enabled: true },
-  { id: 'dp', label: 'Dynamic Programming (Slice 4)', enabled: false },
+  { id: 'dp', label: 'Dynamic Programming', enabled: true },
 ];
 
 export function App() {
@@ -32,6 +33,7 @@ export function App() {
       <main className="mx-auto max-w-5xl px-6 py-6">
         {activeTab === 'sorting' && <SortingView />}
         {activeTab === 'hashing' && <HashingView />}
+        {activeTab === 'dp' && <DpView />}
       </main>
     </div>
   );
