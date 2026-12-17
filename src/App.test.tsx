@@ -18,6 +18,8 @@ describe('Playback and QuickSort UI', () => {
     render(<App />);
     const counter = () => screen.getByTestId('step-counter').textContent ?? '';
     expect(counter()).toMatch(/^Step 1 \/ \d+$/);
+    expect(screen.getByTestId('bar-index-0')).toHaveTextContent('0');
+    expect(screen.getByTestId('bar-index-13')).toHaveTextContent('13');
 
     await user.click(screen.getByRole('button', { name: /step forward/i }));
     expect(counter()).toMatch(/^Step 2 \/ \d+$/);

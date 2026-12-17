@@ -16,6 +16,13 @@ function barColor(index: number, state: SortingSnapshot): string {
   return 'bg-indigo-500/80';
 }
 
+function indexColor(index: number, state: SortingSnapshot): string {
+  if (state.swapIndices.includes(index)) return 'text-rose-400 font-semibold';
+  if (state.pivotIndex === index) return 'text-amber-400 font-semibold';
+  if (state.activeIndices.includes(index)) return 'text-sky-400 font-semibold';
+  return 'text-slate-500';
+}
+
 function BarChart({ state }: { state: SortingSnapshot }) {
   const maxAbs = Math.max(1, ...state.values.map((v) => Math.abs(v)));
   const count = Math.max(1, state.values.length);
@@ -28,7 +35,7 @@ function BarChart({ state }: { state: SortingSnapshot }) {
           <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${color}`} />{label}</span>
         ))}
       </div>
-      <div className="relative rounded-lg bg-slate-950/70 px-4 pt-14 pb-4">
+      <div className="relative rounded-lg bg-slate-950/70 px-4 pt-14 pb-3">
         {state.callout && (
           <div data-testid="operation-bubble" style={{ left: `${bubbleLeft}%` }} className={`pointer-events-none absolute top-2.5 -translate-x-1/2 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium shadow-lg transition-all duration-150 ${bubbleTone}`}>
             {state.callout.text}
@@ -38,8 +45,15 @@ function BarChart({ state }: { state: SortingSnapshot }) {
         <div className="flex h-56 items-end gap-1.5">
           {state.values.map((value, idx) => (
             <div key={idx} className="flex h-full flex-1 flex-col items-center justify-end gap-1 min-w-0">
-              <span className="text-[10px] font-mono text-slate-400 truncate">{value}</span>
+              <span className="text-[10px] font-mono text-slate-300 truncate">{value}</span>
               <div style={{ height: `${Math.max(8, Math.round((Math.abs(value) / maxAbs) * 100))}%` }} className={`w-full rounded-t transition-all duration-150 ${barColor(idx, state)}`} />
+            </div>
+          ))}
+        </div>
+        <div className="mt-1.5 flex gap-1.5 border-t border-slate-800/80 pt-1.5">
+          {state.values.map((_, idx) => (
+            <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 text-center text-[10px] font-mono tabular-nums ${indexColor(idx, state)}`}>
+              {idx}
             </div>
           ))}
         </div>
