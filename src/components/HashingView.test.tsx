@@ -39,5 +39,8 @@ describe('HashingView', () => {
     const delScrub = screen.getByLabelText(/timeline scrubber/i) as HTMLInputElement;
     fireEvent.change(delScrub, { target: { value: delScrub.max } });
     expect(screen.getByText(/^TOMBSTONE$/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /url shortener/i }));
+    expect(screen.getByTestId('hash-calc')).toHaveTextContent(/a7f2/);
   });
 });

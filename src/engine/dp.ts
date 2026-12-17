@@ -24,6 +24,58 @@ export const DEFAULT_KNAPSACK_ITEMS: readonly KnapsackItem[] = [
   { name: 'Relic', weight: 5, value: 8 },
 ];
 
+export interface KnapsackScenario {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly capacity: number;
+  readonly summary: string;
+  readonly items: readonly KnapsackItem[];
+}
+
+export const KNAPSACK_SCENARIOS: readonly KnapsackScenario[] = [
+  {
+    id: 'classic',
+    label: 'Classic Vault',
+    unit: 'wt',
+    capacity: 7,
+    summary: 'Pick highest-value treasures within backpack weight limit.',
+    items: DEFAULT_KNAPSACK_ITEMS,
+  },
+  {
+    id: 'cloud',
+    label: 'Cloud Containers (RAM)',
+    unit: 'GB',
+    capacity: 8,
+    summary: 'Bin-pack highest-impact microservices onto an 8 GB server node without exceeding memory.',
+    items: [
+      { name: 'Auth', weight: 2, value: 4 },
+      { name: 'Search', weight: 3, value: 6 },
+      { name: 'Metrics', weight: 4, value: 7 },
+      { name: 'ML-Rank', weight: 5, value: 10 },
+    ],
+  },
+  {
+    id: 'sprint',
+    label: 'Sprint Planning',
+    unit: 'pt',
+    capacity: 7,
+    summary: 'Select highest-impact roadmap features fitting inside a 7-story-point sprint.',
+    items: [
+      { name: 'SSO', weight: 2, value: 5 },
+      { name: 'Cache', weight: 3, value: 6 },
+      { name: 'Alerts', weight: 4, value: 7 },
+      { name: 'Billing', weight: 5, value: 11 },
+    ],
+  },
+];
+
+export const LCS_SCENARIOS: readonly { readonly id: string; readonly label: string; readonly a: string; readonly b: string; readonly summary: string }[] = [
+  { id: 'classic', label: 'Classic', a: 'ABCBDAB', b: 'BDCABA', summary: 'Standard textbook subsequence matching.' },
+  { id: 'dna', label: 'DNA Alignment', a: 'AGCTTAGC', b: 'GCTAGTC', summary: 'Bioinformatics: find the longest conserved nucleotide sequence across two DNA strands.' },
+  { id: 'diff', label: 'Spell / Git Diff', a: 'ALGORITHM', b: 'ALTRUISM', summary: 'Diff engines (like git diff) compute LCS to find unchanged tokens between two versions.' },
+];
+
 export const validateLcsInput = (a: string, b: string): DpValidation =>
   a.length > 10 || b.length > 10 ? { ok: false, error: 'Each LCS string must be at most 10 characters.' } : { ok: true };
 

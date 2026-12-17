@@ -138,18 +138,54 @@ export function runHashOperationTrace(initial: HashTableState, op: HashOperation
   return { ok: true, foundValue, finalState: cloneState(ctx), trace: { algorithm: algoName(ctx.mode), complexity: { time: 'O(1) avg / O(n) worst', space: 'O(n)' }, steps: ctx.steps } };
 }
 
-export function runHashPresetTrace(mode: HashMode): { trace: TraceResult<HashSnapshot>; finalState: HashTableState } {
+export type HashScenarioId = 'gateway' | 'shortener' | 'dns';
+
+export const HASH_SCENARIOS: readonly { readonly id: HashScenarioId; readonly label: string; readonly summary: string; readonly ops: readonly HashOperation[] }[] = [
+  {
+    id: 'gateway',
+    label: 'API Gateway',
+    summary: 'insert(auth, cache, queue) → delete(cache) → insert(db, cdn)',
+    ops: [
+      { type: 'insert', key: 'auth', value: 'jwt' },
+      { type: 'insert', key: 'cache', value: 'redis' },
+      { type: 'insert', key: 'queue', value: 'kafka' },
+      { type: 'delete', key: 'cache' },
+      { type: 'insert', key: 'db', value: 'pg' },
+      { type: 'insert', key: 'cdn', value: 'edge' },
+    ],
+  },
+  {
+    id: 'shortener',
+    label: 'URL Shortener',
+    summary: 'Map short codes (a7f2, k9q1, m3x8, p4z0, r2v5) → destination routes',
+    ops: [
+      { type: 'insert', key: 'a7f2', value: '/docs' },
+      { type: 'insert', key: 'k9q1', value: '/blog' },
+      { type: 'insert', key: 'm3x8', value: '/app' },
+      { type: 'insert', key: 'p4z0', value: '/api' },
+      { type: 'insert', key: 'r2v5', value: '/help' },
+    ],
+  },
+  {
+    id: 'dns',
+    label: 'DNS Cache',
+    summary: 'Cache hostname → IP (api.io, cdn.io, db.io) → expire cdn.io → add auth.io, pay.io',
+    ops: [
+      { type: 'insert', key: 'api.io', value: '10.0.1.4' },
+      { type: 'insert', key: 'cdn.io', value: '10.0.2.9' },
+      { type: 'insert', key: 'db.io', value: '10.0.3.2' },
+      { type: 'delete', key: 'cdn.io' },
+      { type: 'insert', key: 'auth.io', value: '10.0.4.7' },
+      { type: 'insert', key: 'pay.io', value: '10.0.5.1' },
+    ],
+  },
+];
+
+export function runHashPresetTrace(mode: HashMode, scenarioId: HashScenarioId = 'gateway'): { trace: TraceResult<HashSnapshot>; finalState: HashTableState } {
   let state = createHashTableState(mode, 4);
   const steps: TraceStep<HashSnapshot>[] = [];
-  const ops: HashOperation[] = [
-    { type: 'insert', key: 'auth', value: 'jwt' },
-    { type: 'insert', key: 'cache', value: 'redis' },
-    { type: 'insert', key: 'queue', value: 'kafka' },
-    { type: 'delete', key: 'cache' },
-    { type: 'insert', key: 'db', value: 'pg' },
-    { type: 'insert', key: 'cdn', value: 'edge' },
-  ];
-  for (const op of ops) {
+  const scenario = HASH_SCENARIOS.find((s) => s.id === scenarioId) ?? HASH_SCENARIOS[0];
+  for (const op of scenario.ops) {
     const res = runHashOperationTrace(state, op);
     if (!res.ok) continue;
     for (const s of res.trace.steps) steps.push({ ...s, index: steps.length });

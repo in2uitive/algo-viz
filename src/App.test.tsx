@@ -83,5 +83,9 @@ describe('MergeSort switching', () => {
     await user.click(screen.getByRole('button', { name: /quicksort/i }));
     expect(screen.getByTestId('algo-complexity')).toHaveTextContent(/QuickSort:/);
     expect(screen.getByTestId('step-counter').textContent).toMatch(/^Step 1 \/ \d+$/);
+
+    await user.click(screen.getByRole('button', { name: /api latencies/i }));
+    expect(screen.getByTestId('sorting-guide')).toHaveTextContent(/real-world/i);
+    expect(screen.getByTestId('step-narration')).toHaveTextContent(/12 elements/);
   });
 });

@@ -1,5 +1,16 @@
 import { type FormEvent, useMemo, useState } from 'react';
-import { DEFAULT_KNAPSACK_ITEMS, generateKnapsackTrace, generateLcsTrace, validateKnapsackInput, validateLcsInput, type DpCoord, type DpProblem, type DpSnapshot } from '../engine/dp';
+import {
+  generateKnapsackTrace,
+  generateLcsTrace,
+  KNAPSACK_SCENARIOS,
+  LCS_SCENARIOS,
+  validateKnapsackInput,
+  validateLcsInput,
+  type DpCoord,
+  type DpProblem,
+  type DpSnapshot,
+  type KnapsackScenario,
+} from '../engine/dp';
 import { DEFAULT_SPEED_MS } from '../engine/trace';
 import { PlaybackControls } from './PlaybackControls';
 
@@ -19,44 +30,93 @@ const CELL_STYLES: Readonly<Record<ReturnType<typeof cellRole>, string>> = {
   idle: 'bg-slate-950/70 text-slate-300',
 };
 
-function DpGuide({ problem, capacity, strA, strB }: { problem: DpProblem; capacity: number; strA: string; strB: string }) {
+function DpGuide({
+  problem,
+  capacity,
+  knapsackScenario,
+  lcsScenarioId,
+  strA,
+  strB,
+  onSelectKnapsack,
+  onSelectLcs,
+}: {
+  problem: DpProblem;
+  capacity: number;
+  knapsackScenario: KnapsackScenario;
+  lcsScenarioId: string;
+  strA: string;
+  strB: string;
+  onSelectKnapsack: (s: KnapsackScenario) => void;
+  onSelectLcs: (id: string, a: string, b: string) => void;
+}) {
   if (problem === 'knapsack') {
     return (
       <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1.5">
         <p>
-          <span className="font-semibold text-indigo-300">0/1 Knapsack Problem:</span> Pick a subset of items (each usable at most once) with total weight{' '}
-          <span className="font-mono text-slate-100">≤ {capacity}</span> to maximize total value.
+          <span className="font-semibold text-indigo-300">0/1 Knapsack Problem:</span> Pick a subset of items (each usable at most once) within budget{' '}
+          <span className="font-mono text-slate-100">≤ {capacity} {knapsackScenario.unit}</span> to maximize total value.{' '}
+          <span className="text-slate-400">Real-world uses: cloud container bin-packing, ad budget allocation, sprint planning.</span>
         </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-slate-300">Scenarios:</span>
+          {KNAPSACK_SCENARIOS.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => onSelectKnapsack(sc)}
+              className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                knapsackScenario.id === sc.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              {sc.label}
+            </button>
+          ))}
+          <span className="text-[11px] text-slate-400">{knapsackScenario.summary}</span>
+        </div>
         <p className="flex flex-wrap items-center gap-1.5">
           <span className="font-semibold text-slate-300">Items:</span>
-          {DEFAULT_KNAPSACK_ITEMS.map((it) => (
+          {knapsackScenario.items.map((it) => (
             <span key={it.name} className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-slate-200">
-              {it.name} (wt {it.weight}, val {it.value})
+              {it.name} ({it.weight} {knapsackScenario.unit}, val {it.value})
             </span>
           ))}
         </p>
         <p className="text-slate-400">
-          <span className="font-semibold text-slate-300">How to read the table:</span> Cell{' '}
-          <span className="font-mono text-slate-200">dp[i][w]</span> is the best value using the first <span className="font-mono">i</span> items within weight <span className="font-mono">w</span>.{' '}
-          <span className="text-sky-300">Sky cells</span> are the subproblems compared (skip above vs. take up-left);{' '}
-          <span className="text-emerald-300">emerald cells</span> trace the chosen items backward at the end.
+          <span className="font-semibold text-slate-300">Table guide:</span>{' '}
+          <span className="font-mono text-slate-200">dp[i][w]</span> = best value with first <span className="font-mono">i</span> items in budget <span className="font-mono">w</span>.{' '}
+          <span className="text-sky-300">Sky</span> = subproblems compared; <span className="text-emerald-300">emerald</span> = chosen items traced backward.
         </p>
       </section>
     );
   }
+  const activeLcs = LCS_SCENARIOS.find((s) => s.id === lcsScenarioId);
   return (
-    <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1">
+    <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1.5">
       <p>
-        <span className="font-semibold text-indigo-300">Longest Common Subsequence (LCS):</span> Find the longest sequence of characters appearing in both{' '}
+        <span className="font-semibold text-indigo-300">Longest Common Subsequence (LCS):</span> Find the longest sequence appearing in both{' '}
         <span className="font-mono text-slate-100">&quot;{strA}&quot;</span> and{' '}
-        <span className="font-mono text-slate-100">&quot;{strB}&quot;</span> in the same left-to-right order (gaps allowed).
+        <span className="font-mono text-slate-100">&quot;{strB}&quot;</span> in left-to-right order (gaps allowed).{' '}
+        <span className="text-slate-400">Real-world uses: git diff, DNA sequence alignment, spell/document diffing.</span>
       </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-semibold text-slate-300">Scenarios:</span>
+        {LCS_SCENARIOS.map((sc) => (
+          <button
+            key={sc.id}
+            type="button"
+            onClick={() => onSelectLcs(sc.id, sc.a, sc.b)}
+            className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+              lcsScenarioId === sc.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {sc.label}
+          </button>
+        ))}
+        {activeLcs && <span className="text-[11px] text-slate-400">{activeLcs.summary}</span>}
+      </div>
       <p className="text-slate-400">
-        <span className="font-semibold text-slate-300">How to read the table:</span> Cell{' '}
-        <span className="font-mono text-slate-200">dp[i][j]</span> is the LCS length of prefixes <span className="font-mono">A[0..i)</span> and <span className="font-mono">B[0..j)</span>. Matching letters take{' '}
-        <span className="font-mono text-sky-300">1 + diagonal</span>; mismatches take{' '}
-        <span className="font-mono text-sky-300">max(up, left)</span>.{' '}
-        <span className="text-emerald-300">Emerald cells</span> reconstruct the winning subsequence at the end.
+        <span className="font-semibold text-slate-300">Table guide:</span>{' '}
+        <span className="font-mono text-slate-200">dp[i][j]</span> = LCS length of prefixes <span className="font-mono">A[0..i)</span> &amp; <span className="font-mono">B[0..j)</span>. Match → <span className="font-mono text-sky-300">1 + diagonal</span>; mismatch → <span className="font-mono text-sky-300">max(up, left)</span>.
       </p>
     </section>
   );
@@ -104,26 +164,40 @@ function DpTable({ snapshot }: { snapshot: DpSnapshot }) {
 
 export function DpView() {
   const [problem, setProblem] = useState<DpProblem>('knapsack');
-  const [capacity, setCapacity] = useState(7);
-  const [capInput, setCapInput] = useState('7');
-  const [strA, setStrA] = useState('ABCBDAB');
-  const [strB, setStrB] = useState('BDCABA');
-  const [draftA, setDraftA] = useState('ABCBDAB');
-  const [draftB, setDraftB] = useState('BDCABA');
+  const [knapsackScenario, setKnapsackScenario] = useState<KnapsackScenario>(KNAPSACK_SCENARIOS[0]);
+  const [capacity, setCapacity] = useState(KNAPSACK_SCENARIOS[0].capacity);
+  const [capInput, setCapInput] = useState(String(KNAPSACK_SCENARIOS[0].capacity));
+  const [lcsScenarioId, setLcsScenarioId] = useState(LCS_SCENARIOS[0].id);
+  const [strA, setStrA] = useState(LCS_SCENARIOS[0].a);
+  const [strB, setStrB] = useState(LCS_SCENARIOS[0].b);
+  const [draftA, setDraftA] = useState(LCS_SCENARIOS[0].a);
+  const [draftB, setDraftB] = useState(LCS_SCENARIOS[0].b);
   const [error, setError] = useState<string | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
 
-  const trace = useMemo(() => (problem === 'knapsack' ? generateKnapsackTrace(DEFAULT_KNAPSACK_ITEMS, capacity) : generateLcsTrace(strA, strB)), [problem, capacity, strA, strB]);
+  const trace = useMemo(
+    () => (problem === 'knapsack' ? generateKnapsackTrace(knapsackScenario.items, capacity) : generateLcsTrace(strA, strB)),
+    [problem, knapsackScenario, capacity, strA, strB],
+  );
   const current = trace.steps[Math.min(stepIndex, trace.steps.length - 1)];
   const switchProblem = (next: DpProblem) => { setProblem(next); setError(null); setIsPlaying(false); setStepIndex(0); };
+
+  const selectKnapsackScenario = (sc: KnapsackScenario) => {
+    setKnapsackScenario(sc); setCapacity(sc.capacity); setCapInput(String(sc.capacity));
+    setError(null); setIsPlaying(false); setStepIndex(0);
+  };
+  const selectLcsScenario = (id: string, a: string, b: string) => {
+    setLcsScenarioId(id); setStrA(a); setStrB(b); setDraftA(a); setDraftB(b);
+    setError(null); setIsPlaying(false); setStepIndex(0);
+  };
 
   const handleApply = (e: FormEvent) => {
     e.preventDefault();
     if (problem === 'knapsack') {
-      const parsedCap = Number(capInput);
-      const check = validateKnapsackInput(DEFAULT_KNAPSACK_ITEMS, parsedCap);
+      const parsedCap = capInput.trim() === '' ? Number.NaN : Number(capInput);
+      const check = validateKnapsackInput(knapsackScenario.items, parsedCap);
       if (!check.ok) { setError(check.error); return; }
       setCapacity(parsedCap);
     } else {
@@ -131,14 +205,23 @@ export function DpView() {
       const b = draftB.trim().toUpperCase();
       const check = validateLcsInput(a, b);
       if (!check.ok) { setError(check.error); return; }
-      setStrA(a); setStrB(b);
+      setLcsScenarioId('custom'); setStrA(a); setStrB(b);
     }
     setError(null); setIsPlaying(false); setStepIndex(0);
   };
 
   return (
     <div className="space-y-4">
-      <DpGuide problem={problem} capacity={capacity} strA={strA} strB={strB} />
+      <DpGuide
+        problem={problem}
+        capacity={capacity}
+        knapsackScenario={knapsackScenario}
+        lcsScenarioId={lcsScenarioId}
+        strA={strA}
+        strB={strB}
+        onSelectKnapsack={selectKnapsackScenario}
+        onSelectLcs={selectLcsScenario}
+      />
       <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">

@@ -126,6 +126,24 @@ function BarChart({ state, algorithm }: { state: SortingSnapshot; algorithm: Sor
   );
 }
 
+const REAL_WORLD_SORT_NOTE: Readonly<Record<SortingAlgorithm, string>> = {
+  quicksort: 'Real-world use: In-memory standard library sorts (e.g., C++ std::sort / Introsort) where cache locality and O(log n) space matter—like ranking search results or sorting latency telemetry.',
+  mergesort: 'Real-world use: Stable sorting (Python/Java Timsort), external disk sorting for multi-GB log files, and distributed map-reduce merges where equal-key order must be preserved.',
+};
+
+const API_LATENCY_SAMPLE = [18, 24, 15, 95, 22, 19, 88, 31, 14, 72, 27, 45];
+
+function SortingGuide({ algorithm, onLoadLatency }: { algorithm: SortingAlgorithm; onLoadLatency: () => void }) {
+  return (
+    <section data-testid="sorting-guide" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-2.5 text-xs text-slate-300">
+      <p className="flex-1 min-w-60 leading-relaxed">{REAL_WORLD_SORT_NOTE[algorithm]}</p>
+      <button type="button" onClick={onLoadLatency} className="shrink-0 rounded-lg border border-indigo-400/40 bg-indigo-950/60 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-900/60">
+        Try: API Latencies (ms)
+      </button>
+    </section>
+  );
+}
+
 export function SortingView() {
   const [algorithm, setAlgorithm] = useState<SortingAlgorithm>('quicksort');
   const [preset, setPreset] = useState<SortingPreset>('random');
@@ -149,8 +167,15 @@ export function SortingView() {
     resetTrace(parsed.values);
   };
 
+  const loadLatencySample = () => {
+    setCustomText(API_LATENCY_SAMPLE.join(', '));
+    setSize(API_LATENCY_SAMPLE.length);
+    resetTrace([...API_LATENCY_SAMPLE]);
+  };
+
   return (
     <div className="space-y-4">
+      <SortingGuide algorithm={algorithm} onLoadLatency={loadLatencySample} />
       <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">

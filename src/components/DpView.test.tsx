@@ -21,8 +21,16 @@ describe('DpView', () => {
     expect(screen.getByTestId('dp-solution')).toHaveTextContent(/11/);
     expect(document.querySelector('[data-dp-role="backtrack"]')).not.toBeNull();
 
+    await user.click(screen.getByRole('button', { name: /cloud containers/i }));
+    expect(screen.getByTestId('dp-guide')).toHaveTextContent(/ML-Rank/);
+
     await user.click(screen.getByRole('button', { name: /lcs/i }));
     expect(screen.getByTestId('dp-guide')).toHaveTextContent(/longest common subsequence/i);
+
+    await user.click(screen.getByRole('button', { name: /dna alignment/i }));
+    expect(screen.getByTestId('dp-guide')).toHaveTextContent(/AGCTTAGC/);
+
+    await user.click(screen.getByRole('button', { name: /^classic$/i }));
     expect(screen.getByTestId('step-counter')).toHaveTextContent(/^Step 1 \/ \d+$/);
 
     const lcsScrubber = screen.getByLabelText(/timeline scrubber/i) as HTMLInputElement;
