@@ -10,6 +10,7 @@ describe('HashingView', () => {
     const user = userEvent.setup();
     render(<HashingView />);
 
+    expect(screen.getByTestId('hashing-guide')).toHaveTextContent(/separate chaining/i);
     expect(screen.getByTestId('load-factor')).toBeInTheDocument();
     expect(screen.getByTestId('hash-calc')).toHaveTextContent(/%/);
 
@@ -18,6 +19,7 @@ describe('HashingView', () => {
     expect(screen.getByTestId('hash-capacity')).toHaveTextContent('8');
 
     await user.click(screen.getByRole('button', { name: /linear probing/i }));
+    expect(screen.getByTestId('hashing-guide')).toHaveTextContent(/linear probing/i);
     expect(screen.getByTestId('step-counter')).toHaveTextContent(/^Step 1 \/ \d+$/);
 
     const keyInput = screen.getByLabelText(/hash key/i);

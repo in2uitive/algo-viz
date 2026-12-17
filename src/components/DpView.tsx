@@ -19,6 +19,49 @@ const CELL_STYLES: Readonly<Record<ReturnType<typeof cellRole>, string>> = {
   idle: 'bg-slate-950/70 text-slate-300',
 };
 
+function DpGuide({ problem, capacity, strA, strB }: { problem: DpProblem; capacity: number; strA: string; strB: string }) {
+  if (problem === 'knapsack') {
+    return (
+      <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1.5">
+        <p>
+          <span className="font-semibold text-indigo-300">0/1 Knapsack Problem:</span> Pick a subset of items (each usable at most once) with total weight{' '}
+          <span className="font-mono text-slate-100">≤ {capacity}</span> to maximize total value.
+        </p>
+        <p className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-slate-300">Items:</span>
+          {DEFAULT_KNAPSACK_ITEMS.map((it) => (
+            <span key={it.name} className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-slate-200">
+              {it.name} (wt {it.weight}, val {it.value})
+            </span>
+          ))}
+        </p>
+        <p className="text-slate-400">
+          <span className="font-semibold text-slate-300">How to read the table:</span> Cell{' '}
+          <span className="font-mono text-slate-200">dp[i][w]</span> is the best value using the first <span className="font-mono">i</span> items within weight <span className="font-mono">w</span>.{' '}
+          <span className="text-sky-300">Sky cells</span> are the subproblems compared (skip above vs. take up-left);{' '}
+          <span className="text-emerald-300">emerald cells</span> trace the chosen items backward at the end.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1">
+      <p>
+        <span className="font-semibold text-indigo-300">Longest Common Subsequence (LCS):</span> Find the longest sequence of characters appearing in both{' '}
+        <span className="font-mono text-slate-100">&quot;{strA}&quot;</span> and{' '}
+        <span className="font-mono text-slate-100">&quot;{strB}&quot;</span> in the same left-to-right order (gaps allowed).
+      </p>
+      <p className="text-slate-400">
+        <span className="font-semibold text-slate-300">How to read the table:</span> Cell{' '}
+        <span className="font-mono text-slate-200">dp[i][j]</span> is the LCS length of prefixes <span className="font-mono">A[0..i)</span> and <span className="font-mono">B[0..j)</span>. Matching letters take{' '}
+        <span className="font-mono text-sky-300">1 + diagonal</span>; mismatches take{' '}
+        <span className="font-mono text-sky-300">max(up, left)</span>.{' '}
+        <span className="text-emerald-300">Emerald cells</span> reconstruct the winning subsequence at the end.
+      </p>
+    </section>
+  );
+}
+
 function DpRow({ snapshot, row, r }: { snapshot: DpSnapshot; row: readonly number[]; r: number }) {
   return (
     <tr>
@@ -95,6 +138,7 @@ export function DpView() {
 
   return (
     <div className="space-y-4">
+      <DpGuide problem={problem} capacity={capacity} strA={strA} strB={strB} />
       <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">

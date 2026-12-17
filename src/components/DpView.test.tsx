@@ -10,6 +10,7 @@ describe('DpView', () => {
     const user = userEvent.setup();
     render(<DpView />);
 
+    expect(screen.getByTestId('dp-guide')).toHaveTextContent(/0\/1 knapsack problem/i);
     expect(screen.getByTestId('dp-recurrence')).toHaveTextContent(/dp\[i\]\[w\]/);
     await user.click(screen.getByRole('button', { name: /step forward/i }));
     expect(document.querySelector('[data-dp-role="active"]')).not.toBeNull();
@@ -21,6 +22,7 @@ describe('DpView', () => {
     expect(document.querySelector('[data-dp-role="backtrack"]')).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: /lcs/i }));
+    expect(screen.getByTestId('dp-guide')).toHaveTextContent(/longest common subsequence/i);
     expect(screen.getByTestId('step-counter')).toHaveTextContent(/^Step 1 \/ \d+$/);
 
     const lcsScrubber = screen.getByLabelText(/timeline scrubber/i) as HTMLInputElement;

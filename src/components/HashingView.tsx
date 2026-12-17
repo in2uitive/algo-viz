@@ -12,6 +12,29 @@ import {
 import { DEFAULT_SPEED_MS, type TraceResult } from '../engine/trace';
 import { PlaybackControls } from './PlaybackControls';
 
+function HashingGuide({ mode }: { mode: HashMode }) {
+  const strategyNote =
+    mode === 'chaining'
+      ? 'Separate Chaining: colliding keys are appended to a linked list inside the same bucket (k1 → k2).'
+      : 'Linear Probing: on collision, scan forward slot-by-slot for the next open index. Deletes leave a TOMBSTONE so lookups past that slot still find probed keys.';
+  return (
+    <section data-testid="hashing-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1">
+      <p>
+        <span className="font-semibold text-indigo-300">Goal:</span> Store and look up key-value pairs in{' '}
+        <span className="font-mono text-slate-100">O(1)</span> average time by mapping each key to bucket{' '}
+        <span className="font-mono text-sky-300">hash(key) % buckets</span>. When load factor exceeds{' '}
+        <span className="font-mono text-amber-300">0.75</span>, the table doubles capacity and rehashes all live keys.
+      </p>
+      <p><span className="font-semibold text-sky-300">Collision rule:</span> {strategyNote}</p>
+      <p className="text-slate-400">
+        <span className="font-semibold text-slate-300">Preset demo:</span>{' '}
+        <span className="font-mono">insert(auth, cache, queue) → delete(cache) → insert(db, cdn)</span>{' '}
+        (triggers a <span className="font-mono text-amber-300">4 → 8</span> rehash). Use Play or Step Forward below to trace it.
+      </p>
+    </section>
+  );
+}
+
 function BucketCard({ index, slot, active, probed }: { index: number; slot: HashSlot; active: boolean; probed: boolean }) {
   const border = active ? 'border-indigo-400 bg-indigo-950/50 ring-1 ring-indigo-400/50' : probed ? 'border-sky-500/60 bg-sky-950/30' : 'border-slate-800 bg-slate-950/70';
   return (
@@ -91,6 +114,7 @@ export function HashingView() {
 
   return (
     <div className="space-y-4">
+      <HashingGuide mode={mode} />
       <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
