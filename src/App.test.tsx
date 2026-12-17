@@ -60,3 +60,28 @@ describe('Playback and QuickSort UI', () => {
     expect(screen.getByTestId('step-counter').textContent).toBe(counterBefore);
   });
 });
+
+describe('MergeSort switching', () => {
+  it('switches between QuickSort and MergeSort on the active dataset, updating badge and resetting to Step 1', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(screen.getByTestId('step-counter').textContent).toMatch(/^Step 2 \/ \d+$/);
+
+    await user.click(screen.getByRole('button', { name: /mergesort/i }));
+    expect(screen.getByTestId('algo-complexity')).toHaveTextContent(/MergeSort: O\(n log n\) all cases/);
+    expect(screen.getByTestId('step-counter').textContent).toMatch(/^Step 1 \/ \d+$/);
+
+    await user.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(screen.getByTestId('active-range')).toHaveTextContent(/Range \[\d+\.\.\d+\]/);
+
+    const scrubber = screen.getByLabelText(/timeline scrubber/i) as HTMLInputElement;
+    fireEvent.change(scrubber, { target: { value: scrubber.max } });
+    expect(screen.getByTestId('step-narration')).toHaveTextContent(/MergeSort complete/i);
+
+    await user.click(screen.getByRole('button', { name: /quicksort/i }));
+    expect(screen.getByTestId('algo-complexity')).toHaveTextContent(/QuickSort:/);
+    expect(screen.getByTestId('step-counter').textContent).toMatch(/^Step 1 \/ \d+$/);
+  });
+});

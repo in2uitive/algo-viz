@@ -1,12 +1,36 @@
 import { type FormEvent, useMemo, useState } from 'react';
-import { generatePresetArray, generateQuickSortTrace, parseSortingInput, type SortingPreset, type SortingSnapshot } from '../engine/sorting';
+import {
+  generateMergeSortTrace,
+  generatePresetArray,
+  generateQuickSortTrace,
+  parseSortingInput,
+  type SortingAlgorithm,
+  type SortingPreset,
+  type SortingSnapshot,
+} from '../engine/sorting';
 import { DEFAULT_SPEED_MS } from '../engine/trace';
 import { PlaybackControls } from './PlaybackControls';
 
+const ALGORITHMS: readonly { id: SortingAlgorithm; label: string }[] = [
+  { id: 'quicksort', label: 'QuickSort' },
+  { id: 'mergesort', label: 'MergeSort' },
+];
 const PRESETS: readonly { id: SortingPreset; label: string }[] = [
   { id: 'random', label: 'Random' }, { id: 'nearly-sorted', label: 'Nearly Sorted' }, { id: 'reversed', label: 'Reversed' },
 ];
-const LEGEND = [['bg-amber-400', 'Pivot'], ['bg-sky-400', 'Compare'], ['bg-rose-500', 'Swap'], ['bg-emerald-500', 'Sorted']] as const;
+const LEGEND = [['bg-amber-400', 'Pivot'], ['bg-sky-400', 'Compare'], ['bg-rose-500', 'Swap/Write'], ['bg-emerald-500', 'Sorted']] as const;
+const POINTER_STYLES: Readonly<Record<string, string>> = {
+  i: 'bg-violet-500/20 text-violet-300 border-violet-400/50',
+  j: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+  P: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+  L: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+  R: 'bg-violet-500/20 text-violet-300 border-violet-400/50',
+  W: 'bg-rose-500/20 text-rose-300 border-rose-400/50',
+};
+const POINTER_LEGEND: Readonly<Record<SortingAlgorithm, readonly [string, string][]>> = {
+  quicksort: [['text-violet-300', 'i=boundary'], ['text-sky-300', 'j=scan'], ['text-amber-300', 'P=pivot']],
+  mergesort: [['text-sky-300', 'L=left'], ['text-violet-300', 'R=right'], ['text-rose-300', 'W=write']],
+};
 
 function barColor(index: number, state: SortingSnapshot): string {
   if (state.swapIndices.includes(index)) return 'bg-rose-500';
@@ -16,12 +40,6 @@ function barColor(index: number, state: SortingSnapshot): string {
   return 'bg-indigo-500/80';
 }
 
-const POINTER_STYLES: Readonly<Record<string, string>> = {
-  i: 'bg-violet-500/20 text-violet-300 border-violet-400/50',
-  j: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
-  P: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
-};
-
 function indexColor(index: number, state: SortingSnapshot): string {
   if (state.swapIndices.includes(index)) return 'text-rose-400 font-semibold';
   if (state.pivotIndex === index) return 'text-amber-400 font-semibold';
@@ -29,39 +47,56 @@ function indexColor(index: number, state: SortingSnapshot): string {
   return 'text-slate-500';
 }
 
-function isInActiveRange(index: number, range: readonly [number, number] | null): boolean {
-  return range === null || (index >= range[0] && index <= range[1]);
+const isInRange = (idx: number, range: readonly [number, number] | null): boolean =>
+  range === null || (idx >= range[0] && idx <= range[1]);
+
+function ChartLegend({ algorithm, activeRange }: { algorithm: SortingAlgorithm; activeRange: readonly [number, number] | null }) {
+  const rangeLabel = algorithm === 'quicksort' ? 'Partition' : 'Range';
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <div className="flex flex-wrap gap-4">
+        {LEGEND.map(([color, label]) => (
+          <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${color}`} />{label}</span>
+        ))}
+        <span className="text-slate-500">|</span>
+        {POINTER_LEGEND[algorithm].map(([color, text]) => (
+          <span key={text} className={`font-mono ${color}`}>{text}</span>
+        ))}
+      </div>
+      {activeRange && (
+        <span data-testid="active-range" className="rounded-md border border-indigo-500/40 bg-indigo-950/60 px-2 py-0.5 font-mono text-[11px] text-indigo-200">
+          {rangeLabel} [{activeRange[0]}..{activeRange[1]}]
+        </span>
+      )}
+    </div>
+  );
 }
 
-function pointersAt(index: number, pointers: Readonly<Record<string, number>>): string[] {
-  return Object.entries(pointers)
-    .filter(([, pos]) => pos === index)
-    .map(([name]) => name);
+function PointerRow({ count, pointers }: { count: number; pointers: Readonly<Record<string, number>> }) {
+  return (
+    <div className="mt-1 flex min-h-5 gap-1.5">
+      {Array.from({ length: count }, (_, idx) => {
+        const tags = Object.entries(pointers).filter(([, pos]) => pos === idx).map(([name]) => name);
+        return (
+          <div key={idx} data-testid={`bar-pointers-${idx}`} className="flex flex-1 flex-wrap items-center justify-center gap-0.5">
+            {tags.map((tag) => (
+              <span key={tag} className={`rounded border px-1 text-[9px] font-mono font-semibold leading-tight ${POINTER_STYLES[tag] ?? 'border-slate-600 text-slate-300'}`}>{tag}</span>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
-function BarChart({ state }: { state: SortingSnapshot }) {
+function BarChart({ state, algorithm }: { state: SortingSnapshot; algorithm: SortingAlgorithm }) {
   const maxAbs = Math.max(1, ...state.values.map((v) => Math.abs(v)));
   const count = Math.max(1, state.values.length);
   const bubbleLeft = state.callout ? Math.min(82, Math.max(18, ((state.callout.index + 0.5) / count) * 100)) : 50;
   const bubbleTone = state.swapIndices.length > 0 ? 'border-rose-400/60 bg-rose-950/90 text-rose-100' : state.activeIndices.length > 0 ? 'border-sky-400/60 bg-sky-950/90 text-sky-100' : 'border-amber-400/60 bg-amber-950/90 text-amber-100';
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-        <div className="flex flex-wrap gap-4">
-          {LEGEND.map(([color, label]) => (
-            <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${color}`} />{label}</span>
-          ))}
-          <span className="text-slate-500">|</span>
-          <span className="font-mono text-violet-300">i=boundary</span>
-          <span className="font-mono text-sky-300">j=scan</span>
-          <span className="font-mono text-amber-300">P=pivot</span>
-        </div>
-        {state.activeRange && (
-          <span data-testid="active-range" className="rounded-md border border-indigo-500/40 bg-indigo-950/60 px-2 py-0.5 font-mono text-[11px] text-indigo-200">
-            Partition [{state.activeRange[0]}..{state.activeRange[1]}]
-          </span>
-        )}
-      </div>
+      <ChartLegend algorithm={algorithm} activeRange={state.activeRange} />
       <div className="relative rounded-lg bg-slate-950/70 px-4 pt-14 pb-3">
         {state.callout && (
           <div data-testid="operation-bubble" style={{ left: `${bubbleLeft}%` }} className={`pointer-events-none absolute top-2.5 -translate-x-1/2 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium shadow-lg transition-all duration-150 ${bubbleTone}`}>
@@ -71,10 +106,9 @@ function BarChart({ state }: { state: SortingSnapshot }) {
         )}
         <div className="flex h-56 items-end gap-1.5">
           {state.values.map((value, idx) => {
-            const inRange = isInActiveRange(idx, state.activeRange);
-            const dimClass = inRange ? 'opacity-100' : state.sortedIndices.includes(idx) ? 'opacity-65' : 'opacity-30';
+            const dim = isInRange(idx, state.activeRange) ? 'opacity-100' : state.sortedIndices.includes(idx) ? 'opacity-65' : 'opacity-30';
             return (
-              <div key={idx} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 min-w-0 transition-opacity duration-150 ${dimClass}`}>
+              <div key={idx} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 min-w-0 transition-opacity duration-150 ${dim}`}>
                 <span className="text-[10px] font-mono text-slate-300 truncate">{value}</span>
                 <div style={{ height: `${Math.max(8, Math.round((Math.abs(value) / maxAbs) * 100))}%` }} className={`w-full rounded-t transition-all duration-150 ${barColor(idx, state)}`} />
               </div>
@@ -82,35 +116,18 @@ function BarChart({ state }: { state: SortingSnapshot }) {
           })}
         </div>
         <div className="mt-1.5 flex gap-1.5 border-t border-slate-800/80 pt-1.5">
-          {state.values.map((_, idx) => {
-            const inRange = isInActiveRange(idx, state.activeRange);
-            return (
-              <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 rounded-b text-center text-[10px] font-mono tabular-nums ${inRange && state.activeRange ? 'bg-indigo-500/15' : ''} ${indexColor(idx, state)}`}>
-                {idx}
-              </div>
-            );
-          })}
+          {state.values.map((_, idx) => (
+            <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 rounded-b text-center text-[10px] font-mono tabular-nums ${isInRange(idx, state.activeRange) && state.activeRange ? 'bg-indigo-500/15' : ''} ${indexColor(idx, state)}`}>{idx}</div>
+          ))}
         </div>
-        <div className="mt-1 flex min-h-5 gap-1.5">
-          {state.values.map((_, idx) => {
-            const tags = pointersAt(idx, state.pointers);
-            return (
-              <div key={idx} data-testid={`bar-pointers-${idx}`} className="flex flex-1 flex-wrap items-center justify-center gap-0.5">
-                {tags.map((tag) => (
-                  <span key={tag} className={`rounded border px-1 text-[9px] font-mono font-semibold leading-tight ${POINTER_STYLES[tag] ?? 'border-slate-600 text-slate-300'}`}>
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            );
-          })}
-        </div>
+        <PointerRow count={state.values.length} pointers={state.pointers} />
       </div>
     </div>
   );
 }
 
 export function SortingView() {
+  const [algorithm, setAlgorithm] = useState<SortingAlgorithm>('quicksort');
   const [preset, setPreset] = useState<SortingPreset>('random');
   const [size, setSize] = useState(14);
   const [values, setValues] = useState<number[]>(() => generatePresetArray('random', 14));
@@ -120,9 +137,10 @@ export function SortingView() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
 
-  const trace = useMemo(() => generateQuickSortTrace(values), [values]);
+  const trace = useMemo(() => (algorithm === 'quicksort' ? generateQuickSortTrace(values) : generateMergeSortTrace(values)), [algorithm, values]);
   const current = trace.steps[Math.min(stepIndex, trace.steps.length - 1)];
   const resetTrace = (next: number[]) => { setValues(next); setError(null); setIsPlaying(false); setStepIndex(0); };
+  const switchAlgorithm = (next: SortingAlgorithm) => { setAlgorithm(next); setIsPlaying(false); setStepIndex(0); };
   const loadPreset = (p: SortingPreset, n: number) => { setPreset(p); setSize(n); resetTrace(generatePresetArray(p, n)); };
   const handleApply = (e: FormEvent) => {
     e.preventDefault();
@@ -136,10 +154,13 @@ export function SortingView() {
       <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+              {ALGORITHMS.map((item) => (
+                <button key={item.id} type="button" onClick={() => switchAlgorithm(item.id)} className={`rounded-md px-3 py-1 text-xs font-medium transition ${algorithm === item.id ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'}`}>{item.label}</button>
+              ))}
+            </div>
             {PRESETS.map((item) => (
-              <button key={item.id} type="button" onClick={() => loadPreset(item.id, size)} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${preset === item.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>
-                {item.label}
-              </button>
+              <button key={item.id} type="button" onClick={() => loadPreset(item.id, size)} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${preset === item.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{item.label}</button>
             ))}
             <label className="ml-2 flex items-center gap-2 text-xs text-slate-300">
               <span>Size ({size})</span>
@@ -147,9 +168,9 @@ export function SortingView() {
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-indigo-300">{trace.algorithm}: {trace.complexity.time}</span>
+            <span data-testid="algo-complexity" className="rounded-md bg-slate-800 px-2.5 py-1 text-indigo-300">{trace.algorithm}: {trace.complexity.time}</span>
             <span className="rounded-md bg-slate-800 px-2.5 py-1 text-slate-300">Cmp: {current.state.comparisons}</span>
-            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-slate-300">Swaps: {current.state.swaps}</span>
+            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-slate-300">{algorithm === 'quicksort' ? 'Swaps' : 'Writes'}: {current.state.swaps}</span>
           </div>
         </div>
         <form onSubmit={handleApply} className="flex flex-wrap items-center gap-2">
@@ -158,7 +179,7 @@ export function SortingView() {
         </form>
         {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
       </div>
-      <BarChart state={current.state} />
+      <BarChart state={current.state} algorithm={algorithm} />
       <PlaybackControls stepIndex={stepIndex} totalSteps={trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={current.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
     </div>
   );
