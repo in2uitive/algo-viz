@@ -1,12 +1,34 @@
+import { useState } from 'react';
+import { SortingView } from './components/SortingView';
+
+type ModuleTab = 'sorting' | 'hashing' | 'dp';
+
+const TABS: readonly { id: ModuleTab; label: string; enabled: boolean }[] = [
+  { id: 'sorting', label: 'Sorting', enabled: true },
+  { id: 'hashing', label: 'Hashing (Slice 3)', enabled: false },
+  { id: 'dp', label: 'Dynamic Programming (Slice 4)', enabled: false },
+];
+
 export function App() {
+  const [activeTab, setActiveTab] = useState<ModuleTab>('sorting');
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-      <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">AlgoViz</h1>
-        <p className="text-slate-400 text-sm">
-          Interactive Algorithm &amp; System Design Visualizer
-        </p>
-      </div>
-    </main>
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="border-b border-slate-800 bg-slate-900/70">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">AlgoViz</h1>
+            <p className="text-xs text-slate-400">Interactive Algorithm &amp; System Design Visualizer</p>
+          </div>
+          <nav aria-label="Algorithm modules" className="flex gap-2">
+            {TABS.map((tab) => (
+              <button key={tab.id} type="button" disabled={!tab.enabled} onClick={() => setActiveTab(tab.id)} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${activeTab === tab.id ? 'bg-indigo-600 text-white' : 'border border-slate-800 bg-slate-900 text-slate-400 disabled:opacity-50'}`}>
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-6 py-6">{activeTab === 'sorting' && <SortingView />}</main>
+    </div>
   );
 }

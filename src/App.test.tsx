@@ -1,10 +1,57 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from './App';
+
+afterEach(cleanup);
 
 describe('App', () => {
   it('renders the application title', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: /AlgoViz/i })).toBeInTheDocument();
+  });
+});
+
+describe('Playback and QuickSort UI', () => {
+  it('steps forward/backward, scrubs to arbitrary step, changes speed, and switches presets', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const counter = () => screen.getByTestId('step-counter').textContent ?? '';
+    expect(counter()).toMatch(/^Step 1 \/ \d+$/);
+
+    await user.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(counter()).toMatch(/^Step 2 \/ \d+$/);
+    expect(screen.getByTestId('operation-bubble')).toHaveTextContent(/pivot/i);
+    await user.click(screen.getByRole('button', { name: /step back/i }));
+    expect(counter()).toMatch(/^Step 1 \/ \d+$/);
+
+    const scrubber = screen.getByLabelText(/timeline scrubber/i) as HTMLInputElement;
+    const maxStep = Number(scrubber.max);
+    expect(maxStep).toBeGreaterThan(2);
+    fireEvent.change(scrubber, { target: { value: String(maxStep) } });
+    expect(counter()).toBe(`Step ${maxStep + 1} / ${maxStep + 1}`);
+    expect(screen.getByTestId('step-narration')).toHaveTextContent(/complete/i);
+
+    await user.selectOptions(screen.getByLabelText(/playback speed/i), '180');
+    expect((screen.getByLabelText(/playback speed/i) as HTMLSelectElement).value).toBe('180');
+    await user.click(screen.getByRole('button', { name: /reversed/i }));
+    expect(counter()).toMatch(/^Step 1 \/ \d+$/);
+  });
+
+  it('shows inline error on invalid custom input without overwriting the active trace', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: /step forward/i }));
+    const narrationBefore = screen.getByTestId('step-narration').textContent;
+    const counterBefore = screen.getByTestId('step-counter').textContent;
+
+    const input = screen.getByLabelText(/custom values/i);
+    await user.clear(input);
+    await user.type(input, '10, nope, 5');
+    await user.click(screen.getByRole('button', { name: /apply/i }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/invalid number/i);
+    expect(screen.getByTestId('step-narration').textContent).toBe(narrationBefore);
+    expect(screen.getByTestId('step-counter').textContent).toBe(counterBefore);
   });
 });
