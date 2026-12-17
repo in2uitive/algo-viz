@@ -24,6 +24,9 @@ describe('Playback and QuickSort UI', () => {
     await user.click(screen.getByRole('button', { name: /step forward/i }));
     expect(counter()).toMatch(/^Step 2 \/ \d+$/);
     expect(screen.getByTestId('operation-bubble')).toHaveTextContent(/pivot/i);
+    expect(screen.getByTestId('active-range')).toHaveTextContent('Partition [0..13]');
+    expect(screen.getByTestId('bar-pointers-0')).toHaveTextContent('i');
+    expect(screen.getByTestId('bar-pointers-13')).toHaveTextContent('P');
     await user.click(screen.getByRole('button', { name: /step back/i }));
     expect(counter()).toMatch(/^Step 1 \/ \d+$/);
 

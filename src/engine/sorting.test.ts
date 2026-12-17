@@ -19,6 +19,16 @@ describe('QuickSort invariants', () => {
         for (const step of trace.steps) {
           expect(step.state.comparisons).toBeGreaterThanOrEqual(prevCmp);
           expect(step.state.swaps).toBeGreaterThanOrEqual(prevSwap);
+          if (step.state.activeRange) {
+            const [lo, hi] = step.state.activeRange;
+            expect(lo).toBeGreaterThanOrEqual(0);
+            expect(hi).toBeLessThan(size);
+            expect(lo).toBeLessThanOrEqual(hi);
+          }
+          for (const pos of Object.values(step.state.pointers)) {
+            expect(pos).toBeGreaterThanOrEqual(0);
+            expect(pos).toBeLessThan(size);
+          }
           prevCmp = step.state.comparisons;
           prevSwap = step.state.swaps;
         }

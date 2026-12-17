@@ -16,11 +16,27 @@ function barColor(index: number, state: SortingSnapshot): string {
   return 'bg-indigo-500/80';
 }
 
+const POINTER_STYLES: Readonly<Record<string, string>> = {
+  i: 'bg-violet-500/20 text-violet-300 border-violet-400/50',
+  j: 'bg-sky-500/20 text-sky-300 border-sky-400/50',
+  P: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+};
+
 function indexColor(index: number, state: SortingSnapshot): string {
   if (state.swapIndices.includes(index)) return 'text-rose-400 font-semibold';
   if (state.pivotIndex === index) return 'text-amber-400 font-semibold';
   if (state.activeIndices.includes(index)) return 'text-sky-400 font-semibold';
   return 'text-slate-500';
+}
+
+function isInActiveRange(index: number, range: readonly [number, number] | null): boolean {
+  return range === null || (index >= range[0] && index <= range[1]);
+}
+
+function pointersAt(index: number, pointers: Readonly<Record<string, number>>): string[] {
+  return Object.entries(pointers)
+    .filter(([, pos]) => pos === index)
+    .map(([name]) => name);
 }
 
 function BarChart({ state }: { state: SortingSnapshot }) {
@@ -30,10 +46,21 @@ function BarChart({ state }: { state: SortingSnapshot }) {
   const bubbleTone = state.swapIndices.length > 0 ? 'border-rose-400/60 bg-rose-950/90 text-rose-100' : state.activeIndices.length > 0 ? 'border-sky-400/60 bg-sky-950/90 text-sky-100' : 'border-amber-400/60 bg-amber-950/90 text-amber-100';
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-      <div className="mb-3 flex flex-wrap gap-4 text-xs text-slate-400">
-        {LEGEND.map(([color, label]) => (
-          <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${color}`} />{label}</span>
-        ))}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="flex flex-wrap gap-4">
+          {LEGEND.map(([color, label]) => (
+            <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${color}`} />{label}</span>
+          ))}
+          <span className="text-slate-500">|</span>
+          <span className="font-mono text-violet-300">i=boundary</span>
+          <span className="font-mono text-sky-300">j=scan</span>
+          <span className="font-mono text-amber-300">P=pivot</span>
+        </div>
+        {state.activeRange && (
+          <span data-testid="active-range" className="rounded-md border border-indigo-500/40 bg-indigo-950/60 px-2 py-0.5 font-mono text-[11px] text-indigo-200">
+            Partition [{state.activeRange[0]}..{state.activeRange[1]}]
+          </span>
+        )}
       </div>
       <div className="relative rounded-lg bg-slate-950/70 px-4 pt-14 pb-3">
         {state.callout && (
@@ -43,19 +70,40 @@ function BarChart({ state }: { state: SortingSnapshot }) {
           </div>
         )}
         <div className="flex h-56 items-end gap-1.5">
-          {state.values.map((value, idx) => (
-            <div key={idx} className="flex h-full flex-1 flex-col items-center justify-end gap-1 min-w-0">
-              <span className="text-[10px] font-mono text-slate-300 truncate">{value}</span>
-              <div style={{ height: `${Math.max(8, Math.round((Math.abs(value) / maxAbs) * 100))}%` }} className={`w-full rounded-t transition-all duration-150 ${barColor(idx, state)}`} />
-            </div>
-          ))}
+          {state.values.map((value, idx) => {
+            const inRange = isInActiveRange(idx, state.activeRange);
+            const dimClass = inRange ? 'opacity-100' : state.sortedIndices.includes(idx) ? 'opacity-65' : 'opacity-30';
+            return (
+              <div key={idx} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 min-w-0 transition-opacity duration-150 ${dimClass}`}>
+                <span className="text-[10px] font-mono text-slate-300 truncate">{value}</span>
+                <div style={{ height: `${Math.max(8, Math.round((Math.abs(value) / maxAbs) * 100))}%` }} className={`w-full rounded-t transition-all duration-150 ${barColor(idx, state)}`} />
+              </div>
+            );
+          })}
         </div>
         <div className="mt-1.5 flex gap-1.5 border-t border-slate-800/80 pt-1.5">
-          {state.values.map((_, idx) => (
-            <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 text-center text-[10px] font-mono tabular-nums ${indexColor(idx, state)}`}>
-              {idx}
-            </div>
-          ))}
+          {state.values.map((_, idx) => {
+            const inRange = isInActiveRange(idx, state.activeRange);
+            return (
+              <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 rounded-b text-center text-[10px] font-mono tabular-nums ${inRange && state.activeRange ? 'bg-indigo-500/15' : ''} ${indexColor(idx, state)}`}>
+                {idx}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-1 flex min-h-5 gap-1.5">
+          {state.values.map((_, idx) => {
+            const tags = pointersAt(idx, state.pointers);
+            return (
+              <div key={idx} data-testid={`bar-pointers-${idx}`} className="flex flex-1 flex-wrap items-center justify-center gap-0.5">
+                {tags.map((tag) => (
+                  <span key={tag} className={`rounded border px-1 text-[9px] font-mono font-semibold leading-tight ${POINTER_STYLES[tag] ?? 'border-slate-600 text-slate-300'}`}>
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

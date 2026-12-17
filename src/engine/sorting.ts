@@ -7,6 +7,8 @@ export interface SortingSnapshot {
   readonly activeIndices: readonly number[];
   readonly swapIndices: readonly number[];
   readonly pivotIndex: number | null;
+  readonly activeRange: readonly [number, number] | null;
+  readonly pointers: Readonly<Record<string, number>>;
   readonly sortedIndices: readonly number[];
   readonly comparisons: number;
   readonly swaps: number;
@@ -64,6 +66,8 @@ function recordStep(ctx: QuickCtx, description: string, hl: Partial<SortingSnaps
       activeIndices: hl.activeIndices ?? [],
       swapIndices: hl.swapIndices ?? [],
       pivotIndex: hl.pivotIndex ?? null,
+      activeRange: hl.activeRange ?? null,
+      pointers: hl.pointers ?? {},
       sortedIndices: [...ctx.sorted].sort((a, b) => a - b),
       comparisons: ctx.comparisons,
       swaps: ctx.swaps,
@@ -72,28 +76,74 @@ function recordStep(ctx: QuickCtx, description: string, hl: Partial<SortingSnaps
   });
 }
 
-function swapAndRecord(ctx: QuickCtx, i: number, j: number, pivotIndex: number, note: string, reason: string): void {
+function swapAndRecord(
+  ctx: QuickCtx,
+  i: number,
+  j: number,
+  pivotIndex: number,
+  range: readonly [number, number],
+  pointers: Readonly<Record<string, number>>,
+  note: string,
+  reason: string,
+): void {
   [ctx.arr[i], ctx.arr[j]] = [ctx.arr[j], ctx.arr[i]];
   ctx.swaps += 1;
-  recordStep(ctx, note, { swapIndices: [i, j], pivotIndex, callout: { index: i, text: reason } });
+  recordStep(ctx, note, {
+    swapIndices: [i, j],
+    pivotIndex,
+    activeRange: range,
+    pointers,
+    callout: { index: i, text: reason },
+  });
 }
 
 function partition(ctx: QuickCtx, low: number, high: number): number {
   const pivot = ctx.arr[high];
-  recordStep(ctx, `Choose pivot ${pivot} at index ${high}`, { pivotIndex: high, callout: { index: high, text: `Pivot = ${pivot}: move values ≤ ${pivot} left` } });
+  const range: readonly [number, number] = [low, high];
+  recordStep(ctx, `Choose pivot ${pivot} at index ${high} in [${low}..${high}]`, {
+    pivotIndex: high,
+    activeRange: range,
+    pointers: { i: low, P: high },
+    callout: { index: high, text: `Pivot = ${pivot}: move values ≤ ${pivot} left` },
+  });
   let store = low;
   for (let j = low; j < high; j += 1) {
     ctx.comparisons += 1;
     const val = ctx.arr[j];
     const fitsLeft = val <= pivot;
     const cmpWhy = fitsLeft ? `${val} ≤ ${pivot}: belongs in left partition` : `${val} > ${pivot}: stays right of pivot`;
-    recordStep(ctx, `Compare arr[${j}]=${val} with pivot ${pivot}`, { activeIndices: [j, high], pivotIndex: high, callout: { index: j, text: cmpWhy } });
+    recordStep(ctx, `Compare arr[${j}]=${val} with pivot ${pivot}`, {
+      activeIndices: [j, high],
+      pivotIndex: high,
+      activeRange: range,
+      pointers: { i: store, j, P: high },
+      callout: { index: j, text: cmpWhy },
+    });
     if (fitsLeft) {
-      if (store !== j) swapAndRecord(ctx, store, j, high, `Swap indices ${store} and ${j}`, `Swap ${val} ↔ ${ctx.arr[store]}: pack ${val} ≤ ${pivot} into left side`);
+      if (store !== j) {
+        swapAndRecord(
+          ctx, store, j, high, range, { i: store, j, P: high },
+          `Swap indices ${store} and ${j}`,
+          `Swap ${val} ↔ ${ctx.arr[store]}: pack ${val} ≤ ${pivot} into left side`,
+        );
+      }
       store += 1;
     }
   }
-  if (store !== high) swapAndRecord(ctx, store, high, store, `Place pivot ${pivot} at final index ${store}`, `Place pivot ${pivot} at [${store}]: left ≤ ${pivot} < right`);
+  if (store !== high) {
+    swapAndRecord(
+      ctx, store, high, store, range, { i: store, P: store },
+      `Place pivot ${pivot} at final index ${store}`,
+      `Place pivot ${pivot} at [${store}]: left ≤ ${pivot} < right`,
+    );
+  } else {
+    recordStep(ctx, `Pivot ${pivot} stays at final index ${store}`, {
+      pivotIndex: store,
+      activeRange: range,
+      pointers: { P: store },
+      callout: { index: store, text: `Pivot ${pivot} stays at [${store}]: already largest in [${low}..${high}]` },
+    });
+  }
   ctx.sorted.add(store);
   return store;
 }
