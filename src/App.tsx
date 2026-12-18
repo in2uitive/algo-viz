@@ -4,8 +4,9 @@ import { GraphView } from './components/GraphView';
 import { HashingView } from './components/HashingView';
 import { HeapView } from './components/HeapView';
 import { SortingView } from './components/SortingView';
+import { SystemDesignView } from './components/SystemDesignView';
 
-type ModuleTab = 'sorting' | 'hashing' | 'dp' | 'heap' | 'graph';
+type ModuleTab = 'sorting' | 'hashing' | 'dp' | 'heap' | 'graph' | 'system-design';
 
 const TABS: readonly { id: ModuleTab; label: string; enabled: boolean }[] = [
   { id: 'sorting', label: 'Sorting', enabled: true },
@@ -13,6 +14,7 @@ const TABS: readonly { id: ModuleTab; label: string; enabled: boolean }[] = [
   { id: 'dp', label: 'Dynamic Programming', enabled: true },
   { id: 'heap', label: 'Heap', enabled: true },
   { id: 'graph', label: 'Graph', enabled: true },
+  { id: 'system-design', label: 'System Design', enabled: true },
 ];
 
 export function App() {
@@ -40,6 +42,7 @@ export function App() {
         {activeTab === 'dp' && <DpView />}
         {activeTab === 'heap' && <HeapView />}
         {activeTab === 'graph' && <GraphView />}
+        {activeTab === 'system-design' && <SystemDesignView />}
       </main>
     </div>
   );

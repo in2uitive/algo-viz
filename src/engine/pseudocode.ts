@@ -1,3 +1,4 @@
+import type { ConsistentHashSnapshot } from './consistentHashing';
 import type { DpProblem, DpSnapshot } from './dp';
 import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
@@ -212,4 +213,22 @@ export function activeDpLine(problem: DpProblem, state: DpSnapshot): string | nu
   if (state.phase === 'backtrack' || state.phase === 'done') return 'backtrack';
   if (problem === 'knapsack') return state.dependsOn.length > 1 ? 'take' : 'skip';
   return state.dependsOn.length === 1 ? 'match' : 'mismatch';
+}
+
+export const CONSISTENT_HASH_CODE: CodeTemplate = {
+  title: 'def route_key(ring, key):',
+  useCase: 'Distributed cache / DB shard routing with virtual nodes',
+  lines: [
+    { id: 'empty', text: 'if not ring: return None  # No servers on ring' },
+    { id: 'hash', text: 'angle = fnv1a_hash(key) % 360', blankHint: 'Hash key onto 0..359 ring space' },
+    { id: 'bisect', text: 'idx = bisect_left(ring_angles, angle)', blankHint: 'Binary search first clockwise virtual node >= angle' },
+    { id: 'wrap', text: 'return ring[0] if idx == len(ring) else ring[idx]  # wrap to 0°', blankHint: 'Wrap around to ring[0] when angle > max node angle' },
+  ],
+};
+
+export function activeConsistentHashLine(state: ConsistentHashSnapshot, description: string): string | null {
+  if (state.ringNodes.length === 0) return 'empty';
+  if (description.startsWith('Hash(') || description.startsWith('Hashed') || description.startsWith('Placed')) return 'hash';
+  if (description.includes('wrapped')) return 'wrap';
+  return 'bisect';
 }
