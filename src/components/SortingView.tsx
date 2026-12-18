@@ -8,7 +8,9 @@ import {
   type SortingPreset,
   type SortingSnapshot,
 } from '../engine/sorting';
+import { activeSortingLine, SORTING_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS } from '../engine/trace';
+import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 
 const ALGORITHMS: readonly { id: SortingAlgorithm; label: string }[] = [
@@ -205,6 +207,7 @@ export function SortingView() {
         {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
       </div>
       <BarChart state={current.state} algorithm={algorithm} />
+      <CodePanel key={algorithm} template={SORTING_CODE[algorithm]} activeLineId={activeSortingLine(algorithm, current.state, current.description)} />
       <PlaybackControls stepIndex={stepIndex} totalSteps={trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={current.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
     </div>
   );

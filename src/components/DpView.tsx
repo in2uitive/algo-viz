@@ -11,7 +11,9 @@ import {
   type DpSnapshot,
   type KnapsackScenario,
 } from '../engine/dp';
+import { activeDpLine, DP_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS } from '../engine/trace';
+import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 
 const hasCoord = (list: readonly DpCoord[], r: number, c: number): boolean => list.some(([lr, lc]) => lr === r && lc === c);
@@ -253,6 +255,7 @@ export function DpView() {
         {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
       </div>
       <DpTable snapshot={current.state} />
+      <CodePanel key={problem} template={DP_CODE[problem]} activeLineId={activeDpLine(problem, current.state)} />
       <PlaybackControls stepIndex={stepIndex} totalSteps={trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={current.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
     </div>
   );

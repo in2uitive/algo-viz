@@ -11,7 +11,9 @@ import {
   type HashSnapshot,
   type HashSlot,
 } from '../engine/hashing';
+import { activeHashingLine, HASHING_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS, type TraceResult } from '../engine/trace';
+import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 
 function HashingGuide({ mode, scenarioId, onSelectScenario }: { mode: HashMode; scenarioId: HashScenarioId; onSelectScenario: (id: HashScenarioId) => void }) {
@@ -164,6 +166,7 @@ export function HashingView() {
         {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
       </div>
       <BucketBoard snapshot={current.state} />
+      <CodePanel key={mode} template={HASHING_CODE[mode]} activeLineId={activeHashingLine(mode, current.state, current.description)} />
       <PlaybackControls stepIndex={stepIndex} totalSteps={session.trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={current.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
     </div>
   );
