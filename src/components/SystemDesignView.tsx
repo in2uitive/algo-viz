@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { ConsistentHashingView } from './ConsistentHashingView';
 import { LruCacheView } from './LruCacheView';
+import { RateLimiterView } from './RateLimiterView';
 
 type SystemDesignModule = 'consistent-hashing' | 'lru-cache' | 'rate-limiter';
 
 const MODULES: readonly { id: SystemDesignModule; label: string; enabled: boolean }[] = [
   { id: 'consistent-hashing', label: 'Consistent Hashing', enabled: true },
   { id: 'lru-cache', label: 'LRU Cache', enabled: true },
-  { id: 'rate-limiter', label: 'Rate Limiter (Soon)', enabled: false },
+  { id: 'rate-limiter', label: 'Rate Limiter', enabled: true },
 ];
 
 export function SystemDesignView() {
@@ -23,6 +24,7 @@ export function SystemDesignView() {
       </div>
       {active === 'consistent-hashing' && <ConsistentHashingView />}
       {active === 'lru-cache' && <LruCacheView />}
+      {active === 'rate-limiter' && <RateLimiterView />}
     </div>
   );
 }

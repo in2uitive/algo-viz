@@ -4,6 +4,7 @@ import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
 import type { LruSnapshot } from './lruCache';
+import type { RateLimiterMode, RateLimiterSnapshot } from './rateLimiter';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
 
 export interface CodeLine {
@@ -251,4 +252,32 @@ export function activeLruLine(state: LruSnapshot): string | null {
   if (state.lastOutcome === 'miss') return 'miss';
   if (state.lastOutcome === 'evicted' && state.evictedKey) return 'evict';
   return 'promote';
+}
+
+export const RATE_LIMITER_CODE: Readonly<Record<RateLimiterMode, CodeTemplate>> = {
+  'token-bucket': {
+    title: 'def allow_token_bucket(now):',
+    useCase: 'API Gateway burst-tolerant quota (AWS API Gateway / Stripe)',
+    lines: [
+      { id: 'refill', text: 'tokens = min(cap, tokens + (now - last) * rate)', blankHint: 'Refill tokens by elapsed time capped at bucket capacity' },
+      { id: 'allow', text: 'if tokens >= 1: tokens -= 1; return 200  # ALLOW', blankHint: 'Deduct 1 token and allow request when tokens >= 1' },
+      { id: 'throttle', text: 'return 429  # THROTTLE (0 tokens consumed)', blankHint: 'Reject with HTTP 429 without consuming any tokens' },
+    ],
+  },
+  'sliding-window': {
+    title: 'def allow_sliding_window(now):',
+    useCase: 'Strict per-user quota without fixed-window boundary bursts',
+    lines: [
+      { id: 'prune', text: 'while log and log[0] <= now - window: log.popleft()', blankHint: 'Drop timestamps outside (now - window, now]' },
+      { id: 'allow', text: 'if len(log) < limit: log.append(now); return 200', blankHint: 'Record timestamp and allow if active count < limit' },
+      { id: 'throttle', text: 'return 429  # THROTTLE (not appended to log)', blankHint: 'Reject with HTTP 429 without polluting the window log' },
+    ],
+  },
+};
+
+export function activeRateLimiterLine(state: RateLimiterSnapshot): string | null {
+  if (state.phase === 'init') return null;
+  if (state.phase === 'allow') return 'allow';
+  if (state.phase === 'throttle') return 'throttle';
+  return state.mode === 'token-bucket' ? 'refill' : 'prune';
 }
