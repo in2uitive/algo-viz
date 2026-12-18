@@ -155,3 +155,61 @@ export function generateDfsTrace(scenario: GraphScenario, start: string, target:
   push(`Target ${target} is unreachable from ${start}.`, null, null, []);
   return finish();
 }
+
+export type DijkstraResult =
+  | { readonly ok: true; readonly trace: TraceResult<GraphSnapshot> }
+  | { readonly ok: false; readonly error: string };
+
+const formatPq = (pq: readonly { node: string; dist: number }[]): string[] =>
+  [...pq].sort((a, b) => a.dist - b.dist).map((item) => `(${item.dist}, ${item.node})`);
+
+export function generateDijkstraTrace(scenario: GraphScenario, start: string, target: string): DijkstraResult {
+  const neg = scenario.edges.find((edge) => edge.weight < 0);
+  if (neg) return { ok: false, error: `Dijkstra requires non-negative edge weights (found ${neg.weight}).` };
+
+  const adj = buildAdjacency(scenario);
+  const dist: Record<string, number> = { [start]: 0 };
+  const parent = new Map<string, string | null>([[start, null]]);
+  const settled = new Set<string>();
+  const pq: { node: string; dist: number }[] = [{ node: start, dist: 0 }];
+  const steps: TraceStep<GraphSnapshot>[] = [];
+  const push = (desc: string, cur: string | null, edge: readonly [string, string] | null, path: string[] = []) =>
+    steps.push(makeGraphStep(steps.length, desc, { currentNode: cur, activeEdge: edge, visited: [...settled], frontier: formatPq(pq), path, distances: dist }));
+  const done = (): DijkstraResult => ({ ok: true, trace: { algorithm: "Dijkstra's Shortest Path", complexity: { time: 'O((V + E) log V)', space: 'O(V)' }, steps } });
+
+  if (start === target) {
+    settled.add(start);
+    push(`Start node ${start} is already the target (cost 0).`, start, null, [start]);
+    return done();
+  }
+  push(`Initialize dist[${start}] = 0 and push (0, ${start}) into Min-Heap`, start, null);
+
+  while (pq.length > 0) {
+    pq.sort((a, b) => a.dist - b.dist);
+    const { node: u, dist: d } = pq.shift()!;
+    if (d > (dist[u] ?? Infinity) || settled.has(u)) {
+      push(`Skip stale heap entry (${d}, ${u}) — better distance ${dist[u]} already settled`, u, null);
+      continue;
+    }
+    settled.add(u);
+    const via = parent.get(u);
+    push(`Pop min (${d}, ${u}) from Min-Heap and settle dist[${u}] = ${d}`, u, via ? [via, u] : null);
+    if (u === target) {
+      const path = reconstructPath(parent, target);
+      push(`Shortest path to ${target} (cost ${d}): ${path.join(' → ')}`, target, via ? [via, u] : null, path);
+      return done();
+    }
+    for (const { to: v, weight } of adj.get(u) ?? []) {
+      if (settled.has(v)) continue;
+      const cand = d + weight;
+      const prev = dist[v];
+      if (prev !== undefined && cand >= prev) continue;
+      dist[v] = cand;
+      parent.set(v, u);
+      pq.push({ node: v, dist: cand });
+      push(`Relax ${u} → ${v}: ${d} + ${weight} = ${cand} < ${prev ?? '∞'} → update dist[${v}]`, u, [u, v]);
+    }
+  }
+  push(`Target ${target} is unreachable from ${start}.`, null, null, []);
+  return done();
+}

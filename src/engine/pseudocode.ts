@@ -1,4 +1,5 @@
 import type { DpProblem, DpSnapshot } from './dp';
+import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
@@ -162,6 +163,48 @@ export function activeHeapLine(state: HeapSnapshot, description: string): string
   if (description.startsWith('Bottom-up') || description.startsWith('Sift down') || description.startsWith('Array has')) return 'loop';
   if (state.swapIndices.length > 0) return 'swap';
   return 'compare';
+}
+
+export const GRAPH_CODE: Readonly<Record<GraphAlgorithm, CodeTemplate>> = {
+  bfs: {
+    title: 'def bfs_shortest_hops(graph, start, target):',
+    useCase: 'Unweighted shortest-hop routing / social separation',
+    lines: [
+      { id: 'init', text: 'queue = deque([start]); visited = {start}' },
+      { id: 'pop', text: 'while queue: u = queue.popleft()', blankHint: 'Pop oldest node from front of FIFO queue' },
+      { id: 'visit', text: '    for v in graph[u]:  # if v not in visited: mark & enqueue', blankHint: 'Skip visited neighbors; mark and enqueue new ones' },
+      { id: 'done', text: '        if v == target: return reconstruct_path(parent, target)', blankHint: 'Stop early on first arrival — guaranteed fewest hops' },
+    ],
+  },
+  dfs: {
+    title: 'def dfs_traverse(graph, start, target):',
+    useCase: 'Cycle detection / deep dependency path search',
+    lines: [
+      { id: 'init', text: 'stack = [start]; visited = set()' },
+      { id: 'pop', text: 'while stack: u = stack.pop(); visited.add(u)', blankHint: 'Pop top node from LIFO stack and mark visited' },
+      { id: 'push', text: '    for v in reversed(graph[u]):  # push unvisited neighbors', blankHint: 'Push unvisited neighbors onto stack to explore deep' },
+      { id: 'done', text: '    if u == target: return reconstruct_path(parent, target)', blankHint: 'Return path when target is popped' },
+    ],
+  },
+  dijkstra: {
+    title: 'def dijkstra_shortest_path(graph, start, target):',
+    useCase: 'GPS fastest route / lowest-latency RPC routing',
+    lines: [
+      { id: 'init', text: 'dist = {start: 0}; pq = [(0, start)]  # Min-Heap' },
+      { id: 'pop', text: 'while pq: d, u = heapq.heappop(pq)  # settle closest node', blankHint: 'Pop lowest-distance node from Min-Heap (skip stale)' },
+      { id: 'relax', text: '    for v, w in graph[u]:  # if d + w < dist[v]: update & heappush', blankHint: 'Relax edge if d + w improves best known dist[v]' },
+      { id: 'done', text: '    if u == target: return reconstruct_path(parent, target), d', blankHint: 'First time target is popped gives optimal weighted cost' },
+    ],
+  },
+};
+
+export function activeGraphLine(algorithm: GraphAlgorithm, state: GraphSnapshot, description: string): string | null {
+  if (description.includes('unreachable')) return null;
+  if (state.path.length > 0 && !description.startsWith('Enqueue') && !description.startsWith('Push start')) return 'done';
+  if (description.startsWith('Enqueue') || description.startsWith('Push start') || description.startsWith('Initialize')) return 'init';
+  if (algorithm === 'bfs') return description.startsWith('Dequeue') ? 'pop' : 'visit';
+  if (algorithm === 'dfs') return description.startsWith('Pop') ? 'pop' : 'push';
+  return description.startsWith('Relax') ? 'relax' : 'pop';
 }
 
 export function activeDpLine(problem: DpProblem, state: DpSnapshot): string | null {

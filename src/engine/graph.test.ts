@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   generateBfsTrace,
   generateDfsTrace,
+  generateDijkstraTrace,
   GRAPH_SCENARIOS,
   type GraphScenario,
 } from './graph';
@@ -55,5 +56,48 @@ describe('Graph edge cases', () => {
     };
     const res = generateBfsTrace(cyclicDisconnected, 'A', 'C');
     expect(res.steps[res.steps.length - 1].state.path).toEqual([]);
+  });
+});
+
+describe('Dijkstra', () => {
+  it('finds exact weighted shortest path on directed/undirected graphs, handles start===target and unreachable, and rejects negative weights', () => {
+    const city = GRAPH_SCENARIOS.find((s) => s.id === 'city')!;
+    const cityRes = generateDijkstraTrace(city, 'SF', 'LA');
+    expect(cityRes.ok).toBe(true);
+    if (cityRes.ok) {
+      const finalState = cityRes.trace.steps[cityRes.trace.steps.length - 1].state;
+      expect(finalState.path).toEqual(['SF', 'OAK', 'FRE', 'LA']);
+      expect(finalState.distances.LA).toBe(11);
+    }
+
+    const micro = GRAPH_SCENARIOS.find((s) => s.id === 'microservices')!;
+    const microRes = generateDijkstraTrace(micro, 'GW', 'DB');
+    expect(microRes.ok).toBe(true);
+    if (microRes.ok) {
+      const finalState = microRes.trace.steps[microRes.trace.steps.length - 1].state;
+      expect(finalState.path).toEqual(['GW', 'AUTH', 'CACHE', 'DB']);
+      expect(finalState.distances.DB).toBe(12);
+    }
+
+    const same = generateDijkstraTrace(micro, 'GW', 'GW');
+    expect(same.ok && same.trace.steps[0].state.path.join(',')).toBe('GW');
+    expect(same.ok && same.trace.steps[0].state.distances.GW).toBe(0);
+
+    const unreachable = generateDijkstraTrace(micro, 'DB', 'GW');
+    expect(unreachable.ok).toBe(true);
+    if (unreachable.ok) {
+      const last = unreachable.trace.steps[unreachable.trace.steps.length - 1];
+      expect(last.state.path).toEqual([]);
+      expect(last.description).toMatch(/unreachable/i);
+    }
+
+    const negative: GraphScenario = {
+      ...city,
+      edges: [{ from: 'SF', to: 'OAK', weight: -3 }],
+    };
+    expect(generateDijkstraTrace(negative, 'SF', 'OAK')).toEqual({
+      ok: false,
+      error: 'Dijkstra requires non-negative edge weights (found -3).',
+    });
   });
 });

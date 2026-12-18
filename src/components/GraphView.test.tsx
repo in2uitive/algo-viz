@@ -32,3 +32,27 @@ describe('GraphView BFS/DFS', () => {
     expect(screen.getByTestId('step-narration')).toHaveTextContent(/unreachable/i);
   });
 });
+
+describe('Dijkstra and Python CodePanel', () => {
+  it('switches to Dijkstra with Min-Heap frontier, distance table, optimal weighted path, and synced Python CodePanel', async () => {
+    const user = userEvent.setup();
+    render(<GraphView />);
+
+    expect(screen.getByTestId('code-panel')).toHaveTextContent(/def bfs_shortest_hops/);
+
+    await user.click(screen.getByRole('button', { name: /^dijkstra$/i }));
+    expect(screen.getByTestId('graph-guide')).toHaveTextContent(/dijkstra/i);
+    expect(screen.getByTestId('graph-frontier')).toHaveTextContent(/min-heap/i);
+    expect(screen.getByTestId('graph-distances')).toHaveTextContent(/SF:0/);
+    expect(screen.getByTestId('code-panel')).toHaveTextContent(/def dijkstra_shortest_path/);
+    expect(document.querySelector('[data-code-active="true"]')).not.toBeNull();
+
+    const scrubber = screen.getByLabelText(/timeline scrubber/i) as HTMLInputElement;
+    fireEvent.change(scrubber, { target: { value: scrubber.max } });
+    expect(screen.getByTestId('step-narration')).toHaveTextContent(/cost 11.*SF → OAK → FRE → LA/);
+    expect(screen.getByTestId('graph-distances')).toHaveTextContent(/LA:11/);
+
+    await user.click(screen.getByRole('button', { name: /practice blanks/i }));
+    expect(screen.getByTestId('code-panel')).toHaveTextContent(/# TODO:/);
+  });
+});
