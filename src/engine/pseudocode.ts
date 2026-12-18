@@ -3,6 +3,7 @@ import type { DpProblem, DpSnapshot } from './dp';
 import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
+import type { LruSnapshot } from './lruCache';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
 
 export interface CodeLine {
@@ -231,4 +232,23 @@ export function activeConsistentHashLine(state: ConsistentHashSnapshot, descript
   if (description.startsWith('Hash(') || description.startsWith('Hashed') || description.startsWith('Placed')) return 'hash';
   if (description.includes('wrapped')) return 'wrap';
   return 'bisect';
+}
+
+export const LRU_CODE: CodeTemplate = {
+  title: 'class LRUCache:  # Hash Map + Doubly Linked List',
+  useCase: 'O(1) API/CDN hot-object cache with automatic stale eviction',
+  lines: [
+    { id: 'lookup', text: 'node = self.map.get(key)  # O(1) pointer lookup', blankHint: 'Look up key -> DLL node in hash map' },
+    { id: 'miss', text: 'if not node: return -1  # cache miss (or insert new node)', blankHint: 'Return -1 on get miss without reordering DLL' },
+    { id: 'promote', text: 'self.dll.move_to_head(node)  # mark Most Recently Used', blankHint: 'Unlink node and attach at MRU head in O(1)' },
+    { id: 'evict', text: 'if len(self.map) > cap: del self.map[self.dll.pop_tail().key]', blankHint: 'Evict LRU tail node from both DLL and hash map' },
+  ],
+};
+
+export function activeLruLine(state: LruSnapshot): string | null {
+  if (state.op === 'init' || state.lastOutcome === 'error') return null;
+  if (state.lastOutcome === null) return 'lookup';
+  if (state.lastOutcome === 'miss') return 'miss';
+  if (state.lastOutcome === 'evicted' && state.evictedKey) return 'evict';
+  return 'promote';
 }
