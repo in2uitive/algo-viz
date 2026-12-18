@@ -15,6 +15,7 @@ import { activeDpLine, DP_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS } from '../engine/trace';
 import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
+import { ProblemBanner } from './ProblemBanner';
 
 const hasCoord = (list: readonly DpCoord[], r: number, c: number): boolean => list.some(([lr, lc]) => lr === r && lc === c);
 
@@ -53,74 +54,64 @@ function DpGuide({
 }) {
   if (problem === 'knapsack') {
     return (
-      <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1.5">
-        <p>
-          <span className="font-semibold text-indigo-300">0/1 Knapsack Problem:</span> Pick a subset of items (each usable at most once) within budget{' '}
-          <span className="font-mono text-slate-100">≤ {capacity} {knapsackScenario.unit}</span> to maximize total value.{' '}
-          <span className="text-slate-400">Real-world uses: cloud container bin-packing, ad budget allocation, sprint planning.</span>
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-slate-300">Scenarios:</span>
-          {KNAPSACK_SCENARIOS.map((sc) => (
-            <button
-              key={sc.id}
-              type="button"
-              onClick={() => onSelectKnapsack(sc)}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
-                knapsackScenario.id === sc.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              {sc.label}
-            </button>
-          ))}
-          <span className="text-[11px] text-slate-400">{knapsackScenario.summary}</span>
-        </div>
-        <p className="flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-slate-300">Items:</span>
-          {knapsackScenario.items.map((it) => (
-            <span key={it.name} className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-slate-200">
-              {it.name} ({it.weight} {knapsackScenario.unit}, val {it.value})
-            </span>
-          ))}
-        </p>
-        <p className="text-slate-400">
-          <span className="font-semibold text-slate-300">Table guide:</span>{' '}
-          <span className="font-mono text-slate-200">dp[i][w]</span> = best value with first <span className="font-mono">i</span> items in budget <span className="font-mono">w</span>.{' '}
-          <span className="text-sky-300">Sky</span> = subproblems compared; <span className="text-emerald-300">emerald</span> = chosen items traced backward.
-        </p>
-      </section>
+      <ProblemBanner
+        testId="dp-guide"
+        title="0/1 Knapsack Problem"
+        realWorldUses="Cloud container bin-packing, ad budget allocation, sprint planning"
+        goal={
+          <>
+            Pick a subset of items (each usable at most once) within budget{' '}
+            <span className="font-mono text-slate-100">≤ {capacity} {knapsackScenario.unit}</span> to maximize total value.
+          </>
+        }
+        howToRead={
+          <>
+            <span className="font-mono text-slate-200">dp[i][w]</span> = best value with first <span className="font-mono">i</span> items in budget <span className="font-mono">w</span>.{' '}
+            <span className="text-sky-300">Sky</span> = subproblems compared; <span className="text-emerald-300">emerald</span> = chosen items traced backward.
+          </>
+        }
+        scenarios={KNAPSACK_SCENARIOS}
+        activeScenarioId={knapsackScenario.id}
+        onSelectScenario={(id) => {
+          const found = KNAPSACK_SCENARIOS.find((s) => s.id === id);
+          if (found) onSelectKnapsack(found);
+        }}
+        extra={
+          <p className="flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-slate-300">Items:</span>
+            {knapsackScenario.items.map((it) => (
+              <span key={it.name} className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] text-slate-200">
+                {it.name} ({it.weight} {knapsackScenario.unit}, val {it.value})
+              </span>
+            ))}
+          </p>
+        }
+      />
     );
   }
-  const activeLcs = LCS_SCENARIOS.find((s) => s.id === lcsScenarioId);
   return (
-    <section data-testid="dp-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1.5">
-      <p>
-        <span className="font-semibold text-indigo-300">Longest Common Subsequence (LCS):</span> Find the longest sequence appearing in both{' '}
-        <span className="font-mono text-slate-100">&quot;{strA}&quot;</span> and{' '}
-        <span className="font-mono text-slate-100">&quot;{strB}&quot;</span> in left-to-right order (gaps allowed).{' '}
-        <span className="text-slate-400">Real-world uses: git diff, DNA sequence alignment, spell/document diffing.</span>
-      </p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-semibold text-slate-300">Scenarios:</span>
-        {LCS_SCENARIOS.map((sc) => (
-          <button
-            key={sc.id}
-            type="button"
-            onClick={() => onSelectLcs(sc.id, sc.a, sc.b)}
-            className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
-              lcsScenarioId === sc.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
-            }`}
-          >
-            {sc.label}
-          </button>
-        ))}
-        {activeLcs && <span className="text-[11px] text-slate-400">{activeLcs.summary}</span>}
-      </div>
-      <p className="text-slate-400">
-        <span className="font-semibold text-slate-300">Table guide:</span>{' '}
-        <span className="font-mono text-slate-200">dp[i][j]</span> = LCS length of prefixes <span className="font-mono">A[0..i)</span> &amp; <span className="font-mono">B[0..j)</span>. Match → <span className="font-mono text-sky-300">1 + diagonal</span>; mismatch → <span className="font-mono text-sky-300">max(up, left)</span>.
-      </p>
-    </section>
+    <ProblemBanner
+      testId="dp-guide"
+      title="Longest Common Subsequence (LCS)"
+      realWorldUses="git diff, DNA sequence alignment, document/spell diffing"
+      goal={
+        <>
+          Find the longest sequence appearing in both <span className="font-mono text-slate-100">&quot;{strA}&quot;</span> and{' '}
+          <span className="font-mono text-slate-100">&quot;{strB}&quot;</span> in left-to-right order (gaps allowed).
+        </>
+      }
+      howToRead={
+        <>
+          <span className="font-mono text-slate-200">dp[i][j]</span> = LCS length of prefixes <span className="font-mono">A[0..i)</span> &amp; <span className="font-mono">B[0..j)</span>. Match → <span className="font-mono text-sky-300">1 + diagonal</span>; mismatch → <span className="font-mono text-sky-300">max(up, left)</span>; <span className="text-emerald-300">emerald</span> = backtrack path.
+        </>
+      }
+      scenarios={LCS_SCENARIOS}
+      activeScenarioId={lcsScenarioId}
+      onSelectScenario={(id) => {
+        const found = LCS_SCENARIOS.find((s) => s.id === id);
+        if (found) onSelectLcs(found.id, found.a, found.b);
+      }}
+    />
   );
 }
 

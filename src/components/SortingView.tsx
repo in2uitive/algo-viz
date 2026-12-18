@@ -12,6 +12,7 @@ import { activeSortingLine, SORTING_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS } from '../engine/trace';
 import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
+import { ProblemBanner, type BannerScenario } from './ProblemBanner';
 
 const ALGORITHMS: readonly { id: SortingAlgorithm; label: string }[] = [
   { id: 'quicksort', label: 'QuickSort' },
@@ -128,27 +129,31 @@ function BarChart({ state, algorithm }: { state: SortingSnapshot; algorithm: Sor
   );
 }
 
-const REAL_WORLD_SORT_NOTE: Readonly<Record<SortingAlgorithm, string>> = {
-  quicksort: 'Real-world use: In-memory standard library sorts (e.g., C++ std::sort / Introsort) where cache locality and O(log n) space matter—like ranking search results or sorting latency telemetry.',
-  mergesort: 'Real-world use: Stable sorting (Python/Java Timsort), external disk sorting for multi-GB log files, and distributed map-reduce merges where equal-key order must be preserved.',
+const SORT_SCENARIOS: readonly (BannerScenario & { readonly values?: readonly number[] })[] = [
+  { id: 'generated', label: 'Generated Preset', summary: 'Uses the selected Random / Nearly Sorted / Reversed distribution & size slider.' },
+  { id: 'latency', label: 'API Latencies (ms)', summary: 'Rank 12 request response times with tail-latency spikes (p50 → p99).', values: [18, 24, 15, 95, 22, 19, 88, 31, 14, 72, 27, 45] },
+  { id: 'prices', label: 'E-commerce Prices ($)', summary: 'Sort product prices including ties to observe stability vs. in-place swaps.', values: [49, 12, 85, 19, 64, 12, 33, 99, 27, 41] },
+];
+
+const SORT_BANNER_COPY: Readonly<Record<SortingAlgorithm, { title: string; realWorld: string; goal: string; howToRead: string }>> = {
+  quicksort: {
+    title: 'QuickSort (Lomuto Partition)',
+    realWorld: 'C++ std::sort / Introsort, search ranking, in-memory telemetry',
+    goal: 'Partition elements around a pivot so values ≤ pivot sit left and values > pivot sit right, then recursively sort both sides in-place.',
+    howToRead: 'Amber = pivot (P), sky = active scan (j), rose = swap at boundary (i), dimmed bars = outside active [low..high] partition.',
+  },
+  mergesort: {
+    title: 'MergeSort (Divide & Conquer)',
+    realWorld: 'Python/Java Timsort, external multi-GB log sorting, distributed merges',
+    goal: 'Split the array into halves recursively and merge sorted halves in order with guaranteed O(n log n) time and stable tie ordering.',
+    howToRead: 'Sky = comparing Left (L) vs. Right (R) fronts, rose = writing chosen value at W, dimmed bars = outside active [left..right] merge range.',
+  },
 };
-
-const API_LATENCY_SAMPLE = [18, 24, 15, 95, 22, 19, 88, 31, 14, 72, 27, 45];
-
-function SortingGuide({ algorithm, onLoadLatency }: { algorithm: SortingAlgorithm; onLoadLatency: () => void }) {
-  return (
-    <section data-testid="sorting-guide" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-2.5 text-xs text-slate-300">
-      <p className="flex-1 min-w-60 leading-relaxed">{REAL_WORLD_SORT_NOTE[algorithm]}</p>
-      <button type="button" onClick={onLoadLatency} className="shrink-0 rounded-lg border border-indigo-400/40 bg-indigo-950/60 px-2.5 py-1 text-[11px] font-medium text-indigo-200 hover:bg-indigo-900/60">
-        Try: API Latencies (ms)
-      </button>
-    </section>
-  );
-}
 
 export function SortingView() {
   const [algorithm, setAlgorithm] = useState<SortingAlgorithm>('quicksort');
   const [preset, setPreset] = useState<SortingPreset>('random');
+  const [scenarioId, setScenarioId] = useState('generated');
   const [size, setSize] = useState(14);
   const [values, setValues] = useState<number[]>(() => generatePresetArray('random', 14));
   const [customText, setCustomText] = useState('42, 17, 8, 99, 23, 54, 12, 31');
@@ -160,24 +165,40 @@ export function SortingView() {
   const trace = useMemo(() => (algorithm === 'quicksort' ? generateQuickSortTrace(values) : generateMergeSortTrace(values)), [algorithm, values]);
   const current = trace.steps[Math.min(stepIndex, trace.steps.length - 1)];
   const resetTrace = (next: number[]) => { setValues(next); setError(null); setIsPlaying(false); setStepIndex(0); };
-  const switchAlgorithm = (next: SortingAlgorithm) => { setAlgorithm(next); setIsPlaying(false); setStepIndex(0); };
-  const loadPreset = (p: SortingPreset, n: number) => { setPreset(p); setSize(n); resetTrace(generatePresetArray(p, n)); };
+  const switchAlgorithm = (next: SortingAlgorithm) => { setAlgorithm(next); setError(null); setIsPlaying(false); setStepIndex(0); };
+  const loadPreset = (p: SortingPreset, n: number) => { setPreset(p); setSize(n); setScenarioId('generated'); resetTrace(generatePresetArray(p, n)); };
   const handleApply = (e: FormEvent) => {
     e.preventDefault();
     const parsed = parseSortingInput(customText);
     if (!parsed.ok) { setError(parsed.error); return; }
+    setScenarioId('custom');
     resetTrace(parsed.values);
   };
-
-  const loadLatencySample = () => {
-    setCustomText(API_LATENCY_SAMPLE.join(', '));
-    setSize(API_LATENCY_SAMPLE.length);
-    resetTrace([...API_LATENCY_SAMPLE]);
+  const selectScenario = (id: string) => {
+    setScenarioId(id);
+    const sc = SORT_SCENARIOS.find((s) => s.id === id);
+    if (sc?.values) {
+      setCustomText(sc.values.join(', '));
+      setSize(sc.values.length);
+      resetTrace([...sc.values]);
+    } else {
+      resetTrace(generatePresetArray(preset, size));
+    }
   };
+  const copy = SORT_BANNER_COPY[algorithm];
 
   return (
     <div className="space-y-4">
-      <SortingGuide algorithm={algorithm} onLoadLatency={loadLatencySample} />
+      <ProblemBanner
+        testId="sorting-guide"
+        title={copy.title}
+        realWorldUses={copy.realWorld}
+        goal={copy.goal}
+        howToRead={copy.howToRead}
+        scenarios={SORT_SCENARIOS}
+        activeScenarioId={scenarioId}
+        onSelectScenario={selectScenario}
+      />
       <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">

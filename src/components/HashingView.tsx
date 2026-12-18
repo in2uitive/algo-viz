@@ -15,39 +15,31 @@ import { activeHashingLine, HASHING_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS, type TraceResult } from '../engine/trace';
 import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
+import { ProblemBanner } from './ProblemBanner';
 
 function HashingGuide({ mode, scenarioId, onSelectScenario }: { mode: HashMode; scenarioId: HashScenarioId; onSelectScenario: (id: HashScenarioId) => void }) {
-  const scenario = HASH_SCENARIOS.find((s) => s.id === scenarioId) ?? HASH_SCENARIOS[0];
-  const strategyNote =
-    mode === 'chaining'
-      ? 'Separate Chaining: colliding keys are appended to a linked list inside the same bucket (k1 → k2).'
-      : 'Linear Probing: on collision, scan forward slot-by-slot for the next open index. Deletes leave a TOMBSTONE so lookups past that slot still find probed keys.';
+  const isChaining = mode === 'chaining';
   return (
-    <section data-testid="hashing-guide" className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-1.5">
-      <p>
-        <span className="font-semibold text-indigo-300">Goal &amp; Real-world uses:</span> Powers{' '}
-        <span className="text-slate-100">Redis/Memcached caches, DB hash indexes, URL shorteners, and DNS caches</span> in{' '}
-        <span className="font-mono text-slate-100">O(1)</span> average time via{' '}
-        <span className="font-mono text-sky-300">hash(key) % buckets</span> (resizing &amp; rehashing above load <span className="font-mono text-amber-300">0.75</span>).
-      </p>
-      <p><span className="font-semibold text-sky-300">Collision rule:</span> {strategyNote}</p>
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        <span className="font-semibold text-slate-300">Real-world demos:</span>
-        {HASH_SCENARIOS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelectScenario(item.id)}
-            className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
-              scenarioId === item.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-        <span className="font-mono text-[11px] text-slate-400">{scenario.summary}</span>
-      </div>
-    </section>
+    <ProblemBanner
+      testId="hashing-guide"
+      title={isChaining ? 'Hash Table — Separate Chaining' : 'Hash Table — Linear Probing'}
+      realWorldUses="Redis/Memcached caches, DB hash indexes, URL shorteners, DNS lookup tables"
+      goal={
+        <>
+          Store and look up key-value pairs in <span className="font-mono text-slate-100">O(1)</span> average time via{' '}
+          <span className="font-mono text-sky-300">hash(key) % buckets</span>, doubling capacity &amp; rehashing when load exceeds{' '}
+          <span className="font-mono text-amber-300">0.75</span>.
+        </>
+      }
+      howToRead={
+        isChaining
+          ? 'Indigo = active bucket; colliding keys append to a linked list (k1 → k2) inside the same bucket.'
+          : 'Indigo = active slot, sky = probed slots; collisions scan forward slot-by-slot, and deletes leave a TOMBSTONE so probe chains stay intact.'
+      }
+      scenarios={HASH_SCENARIOS}
+      activeScenarioId={scenarioId}
+      onSelectScenario={(id) => onSelectScenario(id as HashScenarioId)}
+    />
   );
 }
 
