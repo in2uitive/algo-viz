@@ -16,72 +16,70 @@ export interface CodeTemplate {
 
 export const SORTING_CODE: Readonly<Record<SortingAlgorithm, CodeTemplate>> = {
   quicksort: {
-    title: 'partition(latencies, low, high)',
+    title: 'def partition(latencies, low, high):',
     useCase: 'In-memory search/telemetry ranking',
     lines: [
-      { id: 'pivot', text: 'const pivot = arr[high]; let i = low;' },
-      { id: 'loop', text: 'for (let j = low; j < high; j++) {' },
-      { id: 'compare', text: '  if (arr[j] <= pivot) {', blankHint: 'Compare arr[j] against pivot' },
-      { id: 'swap', text: '    swap(arr, i, j); i++;', blankHint: 'Move smaller item into left partition & advance i' },
-      { id: 'endloop', text: '  }\n}' },
-      { id: 'place', text: 'swap(arr, i, high); return i; // pivot in final slot', blankHint: 'Place pivot at partition boundary i' },
+      { id: 'pivot', text: 'pivot, i = arr[high], low' },
+      { id: 'loop', text: 'for j in range(low, high):' },
+      { id: 'compare', text: '    if arr[j] <= pivot:', blankHint: 'Compare arr[j] against pivot' },
+      { id: 'swap', text: '        arr[i], arr[j] = arr[j], arr[i]; i += 1', blankHint: 'Move smaller item into left partition & advance i' },
+      { id: 'place', text: 'arr[i], arr[high] = arr[high], arr[i]; return i  # pivot settled', blankHint: 'Place pivot at partition boundary i' },
     ],
   },
   mergesort: {
-    title: 'mergeSortedShards(arr, left, mid, right)',
+    title: 'def merge_sorted_shards(arr, left, mid, right):',
     useCase: 'Stable log merge / external disk sort',
     lines: [
-      { id: 'split', text: 'const L = arr.slice(left, mid + 1), R = arr.slice(mid + 1, right + 1);' },
-      { id: 'compare', text: 'while (li < L.length && ri < R.length) {', blankHint: 'Loop while both halves have unread items' },
-      { id: 'write', text: '  arr[w++] = (L[li] <= R[ri]) ? L[li++] : R[ri++];', blankHint: 'Pick smaller front element (<= keeps sort stable)' },
-      { id: 'close', text: '}' },
-      { id: 'drain', text: 'copyRemaining(L, li, arr, w); copyRemaining(R, ri, arr, w);', blankHint: 'Drain whichever half still has items' },
+      { id: 'split', text: 'L, R = arr[left:mid + 1], arr[mid + 1:right + 1]' },
+      { id: 'compare', text: 'while li < len(L) and ri < len(R):', blankHint: 'Loop while both halves have unread items' },
+      { id: 'write', text: '    arr[w] = L[li] if L[li] <= R[ri] else R[ri]  # advance picked & w', blankHint: 'Pick smaller front element (<= keeps sort stable)' },
+      { id: 'drain', text: 'arr[w:right + 1] = L[li:] + R[ri:]  # drain remaining half', blankHint: 'Drain whichever half still has items' },
     ],
   },
 };
 
 export const HASHING_CODE: Readonly<Record<HashMode, CodeTemplate>> = {
   chaining: {
-    title: 'GatewayCache (Separate Chaining)',
+    title: 'class GatewayCache:  # Separate Chaining',
     useCase: 'Redis-like bucketed KV store / URL shortener',
     lines: [
-      { id: 'hash', text: 'const idx = hash(key) % buckets.length;' },
-      { id: 'lookup', text: 'const chain = buckets[idx]; // find or update key in bucket list', blankHint: 'Locate bucket chain & scan for matching key' },
-      { id: 'mutate', text: 'upsertOrRemove(chain, key, value);', blankHint: 'Append new entry, update duplicate, or splice on delete' },
-      { id: 'rehash', text: 'if (size / buckets.length > 0.75) resizeAndRehash(buckets.length * 2);', blankHint: 'Check load factor > 0.75 and rehash into 2x buckets' },
+      { id: 'hash', text: 'idx = hash_key(key) % len(buckets)' },
+      { id: 'lookup', text: 'chain = buckets[idx]  # scan bucket list for key', blankHint: 'Locate bucket chain & scan for matching key' },
+      { id: 'mutate', text: 'upsert_or_remove(chain, key, value)', blankHint: 'Append new entry, update duplicate, or remove on delete' },
+      { id: 'rehash', text: 'if size / len(buckets) > 0.75: resize_and_rehash(len(buckets) * 2)', blankHint: 'Check load factor > 0.75 and rehash into 2x buckets' },
     ],
   },
   probing: {
-    title: 'GatewayCache (Linear Probing)',
+    title: 'class GatewayCache:  # Linear Probing',
     useCase: 'Cache-friendly open-addressed DNS / session table',
     lines: [
-      { id: 'hash', text: 'let idx = hash(key) % slots.length;' },
-      { id: 'probe', text: 'while (slots[idx].occupied || slots[idx].tombstone) idx = (idx + 1) % cap;', blankHint: 'Probe forward past occupied slots and tombstones' },
-      { id: 'delete', text: 'onDelete: slots[found] = TOMBSTONE; // keep probe chain intact', blankHint: 'Mark deleted slot TOMBSTONE instead of empty' },
-      { id: 'rehash', text: 'if (size / slots.length > 0.75) resizeAndRehash(slots.length * 2);', blankHint: 'Double capacity and re-insert live entries only' },
+      { id: 'hash', text: 'idx = hash_key(key) % len(slots)' },
+      { id: 'probe', text: 'while slots[idx].occupied or slots[idx].tombstone: idx = (idx + 1) % cap', blankHint: 'Probe forward past occupied slots and tombstones' },
+      { id: 'delete', text: 'slots[found] = TOMBSTONE  # keep probe chain intact', blankHint: 'Mark deleted slot TOMBSTONE instead of empty' },
+      { id: 'rehash', text: 'if size / len(slots) > 0.75: resize_and_rehash(len(slots) * 2)', blankHint: 'Double capacity and re-insert live entries only' },
     ],
   },
 };
 
 export const DP_CODE: Readonly<Record<DpProblem, CodeTemplate>> = {
   knapsack: {
-    title: 'packServices(items, budget)',
+    title: 'def pack_services(items, budget):',
     useCase: 'Cloud container RAM bin-packing / sprint planning',
     lines: [
-      { id: 'init', text: 'const dp = zeros(items.length + 1, budget + 1);' },
-      { id: 'skip', text: 'if (item.weight > w) dp[i][w] = dp[i - 1][w];', blankHint: 'Carry forward value above when item exceeds budget w' },
-      { id: 'take', text: 'else dp[i][w] = Math.max(dp[i - 1][w], item.value + dp[i - 1][w - item.weight]);', blankHint: 'Choose max(skip item, take item + remaining budget)' },
-      { id: 'backtrack', text: 'backtrack: if (dp[r][w] !== dp[r - 1][w]) chosen.push(items[r - 1]);', blankHint: 'Trace from dp[n][W] back to (0,0) to recover chosen items' },
+      { id: 'init', text: 'dp = [[0] * (budget + 1) for _ in range(len(items) + 1)]' },
+      { id: 'skip', text: 'if item.weight > w: dp[i][w] = dp[i - 1][w]', blankHint: 'Carry forward value above when item exceeds budget w' },
+      { id: 'take', text: 'else: dp[i][w] = max(dp[i - 1][w], item.value + dp[i - 1][w - item.weight])', blankHint: 'Choose max(skip item, take item + remaining budget)' },
+      { id: 'backtrack', text: '# backtrack: if dp[r][w] != dp[r - 1][w]: chosen.append(items[r - 1])', blankHint: 'Trace from dp[n][W] back to (0,0) to recover chosen items' },
     ],
   },
   lcs: {
-    title: 'computeDiffLCS(seqA, seqB)',
+    title: 'def compute_diff_lcs(seq_a, seq_b):',
     useCase: 'git diff / DNA sequence alignment',
     lines: [
-      { id: 'init', text: 'const dp = zeros(seqA.length + 1, seqB.length + 1);' },
-      { id: 'match', text: 'if (seqA[i - 1] === seqB[j - 1]) dp[i][j] = 1 + dp[i - 1][j - 1];', blankHint: 'Extend diagonal subproblem by 1 on character match' },
-      { id: 'mismatch', text: 'else dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);', blankHint: 'Carry best subsequence from up or left on mismatch' },
-      { id: 'backtrack', text: 'backtrack: match → step diagonal & emit char; else step max(up, left);', blankHint: 'Reconstruct common subsequence from dp[m][n]' },
+      { id: 'init', text: 'dp = [[0] * (len(seq_b) + 1) for _ in range(len(seq_a) + 1)]' },
+      { id: 'match', text: 'if seq_a[i - 1] == seq_b[j - 1]: dp[i][j] = 1 + dp[i - 1][j - 1]', blankHint: 'Extend diagonal subproblem by 1 on character match' },
+      { id: 'mismatch', text: 'else: dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])', blankHint: 'Carry best subsequence from up or left on mismatch' },
+      { id: 'backtrack', text: '# backtrack: match -> step diagonal & emit char; else step max(up, left)', blankHint: 'Reconstruct common subsequence from dp[m][n]' },
     ],
   },
 };

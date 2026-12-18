@@ -23,6 +23,7 @@ export function CodePanel({ template, activeLineId }: CodePanelProps) {
     <section data-testid="code-panel" className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">Python</span>
           <span className="font-mono font-semibold text-indigo-300">{template.title}</span>
           <span className="text-slate-500">·</span>
           <span className="text-slate-400">{template.useCase}</span>
@@ -59,7 +60,7 @@ export function CodePanel({ template, activeLineId }: CodePanelProps) {
                   onClick={() => revealLine(line.id)}
                   className="rounded border border-dashed border-amber-400/60 bg-amber-950/40 px-2 py-0.5 text-left text-amber-200 hover:bg-amber-900/50"
                 >
-                  {'/* TODO: '}{line.blankHint}{' — click to peek */'}
+                  {'# TODO: '}{line.blankHint}{' — click to peek'}
                 </button>
               ) : (
                 <pre className="whitespace-pre-wrap">{line.text}</pre>

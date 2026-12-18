@@ -12,21 +12,21 @@ describe('CodePanel', () => {
     const user = userEvent.setup();
     render(<CodePanel template={SORTING_CODE.quicksort} activeLineId="swap" />);
 
-    expect(screen.getByTestId('code-panel')).toHaveTextContent(/partition\(latencies/);
+    expect(screen.getByTestId('code-panel')).toHaveTextContent(/def partition\(latencies/);
     const active = document.querySelector('[data-code-active="true"]');
-    expect(active).toHaveTextContent(/swap\(arr, i, j\)/);
+    expect(active).toHaveTextContent(/arr\[i\], arr\[j\] = arr\[j\], arr\[i\]/);
 
     await user.click(screen.getByRole('button', { name: /practice blanks/i }));
     const todoBtn = screen.getByRole('button', { name: /move smaller item into left partition/i });
     expect(todoBtn).toBeInTheDocument();
 
     await user.click(todoBtn);
-    expect(screen.getByTestId('code-panel')).toHaveTextContent(/swap\(arr, i, j\)/);
+    expect(screen.getByTestId('code-panel')).toHaveTextContent(/arr\[i\], arr\[j\] = arr\[j\], arr\[i\]/);
   });
 
   it('renders DP skeletal code templates cleanly', () => {
     render(<CodePanel template={DP_CODE.knapsack} activeLineId="take" />);
-    expect(document.querySelector('[data-code-active="true"]')).toHaveTextContent(/Math\.max/);
+    expect(document.querySelector('[data-code-active="true"]')).toHaveTextContent(/max\(dp\[i - 1\]\[w\]/);
   });
 
   it('walks through hashing skeletal lines 1 -> 2 -> 3 sequentially without skipping line 2', () => {
