@@ -31,6 +31,11 @@ function HashingGuide({ mode, scenarioId, onSelectScenario }: { mode: HashMode; 
           <span className="font-mono text-amber-300">0.75</span>.
         </>
       }
+      whenToUse={
+        isChaining
+          ? 'Use when keys have frequent inserts/deletes or higher load factors where simple bucket lists avoid clustering. Avoid when range queries or sorted key order are needed (use a B-Tree/BST).'
+          : 'Use for read-heavy tables at moderate load (≤ 0.7) where contiguous memory and CPU cache locality beat linked-list chasing. Trade-off: sensitive to clustering and needs tombstones on delete.'
+      }
       howToRead={
         isChaining
           ? 'Indigo = active bucket; colliding keys append to a linked list (k1 → k2) inside the same bucket.'

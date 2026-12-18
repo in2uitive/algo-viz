@@ -11,6 +11,7 @@ interface ProblemBannerProps {
   title: string;
   realWorldUses: string;
   goal: ReactNode;
+  whenToUse: ReactNode;
   howToRead: ReactNode;
   scenarios: readonly BannerScenario[];
   activeScenarioId: string;
@@ -23,6 +24,7 @@ export function ProblemBanner({
   title,
   realWorldUses,
   goal,
+  whenToUse,
   howToRead,
   scenarios,
   activeScenarioId,
@@ -44,6 +46,7 @@ export function ProblemBanner({
 
       <div className="space-y-1">
         <p><span className="font-semibold text-slate-200">Goal:</span> {goal}</p>
+        <p data-testid="when-to-use"><span className="font-semibold text-emerald-300">When to use:</span> {whenToUse}</p>
         <p className="text-slate-400"><span className="font-semibold text-slate-300">How to read:</span> {howToRead}</p>
       </div>
 

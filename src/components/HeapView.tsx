@@ -183,6 +183,7 @@ export function HeapView() {
         title={kind === 'min' ? 'Binary Min-Heap (Priority Queue)' : 'Binary Max-Heap (Priority Queue)'}
         realWorldUses="Task/timer schedulers, Top-K streaming alerts, Dijkstra shortest path, ER triage"
         goal={<>Maintain the {kind === 'min' ? 'smallest' : 'largest'} element at root <span className="font-mono text-slate-100">arr[0]</span> with <span className="font-mono text-sky-300">O(log n)</span> push/pop and <span className="font-mono text-sky-300">O(n)</span> bottom-up heapify.</>}
+        whenToUse="Use when you repeatedly need the next smallest/largest item or Top-K from a changing stream (O(1) peek, O(log n) update) without sorting everything. Avoid when you need fast arbitrary key lookup (O(n)) or sorted range scans."
         howToRead="Every tree node [i] maps directly to backing array index i: parent=(i-1)//2, left=2i+1, right=2i+2. Sky = comparing, rose = swapping."
         scenarios={HEAP_SCENARIOS}
         activeScenarioId={scenarioId}

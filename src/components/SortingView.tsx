@@ -135,17 +135,19 @@ const SORT_SCENARIOS: readonly (BannerScenario & { readonly values?: readonly nu
   { id: 'prices', label: 'E-commerce Prices ($)', summary: 'Sort product prices including ties to observe stability vs. in-place swaps.', values: [49, 12, 85, 19, 64, 12, 33, 99, 27, 41] },
 ];
 
-const SORT_BANNER_COPY: Readonly<Record<SortingAlgorithm, { title: string; realWorld: string; goal: string; howToRead: string }>> = {
+const SORT_BANNER_COPY: Readonly<Record<SortingAlgorithm, { title: string; realWorld: string; goal: string; whenToUse: string; howToRead: string }>> = {
   quicksort: {
     title: 'QuickSort (Lomuto Partition)',
     realWorld: 'C++ std::sort / Introsort, search ranking, in-memory telemetry',
     goal: 'Partition elements around a pivot so values ≤ pivot sit left and values > pivot sit right, then recursively sort both sides in-place.',
+    whenToUse: 'Use for fast in-memory array sorting when cache locality and O(log n) extra space matter and stability is not required. Avoid on adversarial/sorted data without randomized or median-of-3 pivots.',
     howToRead: 'Amber = pivot (P), sky = active scan (j), rose = swap at boundary (i), dimmed bars = outside active [low..high] partition.',
   },
   mergesort: {
     title: 'MergeSort (Divide & Conquer)',
     realWorld: 'Python/Java Timsort, external multi-GB log sorting, distributed merges',
     goal: 'Split the array into halves recursively and merge sorted halves in order with guaranteed O(n log n) time and stable tie ordering.',
+    whenToUse: 'Use when you need guaranteed O(n log n) worst-case time, stable ordering of equal keys, linked-list sorting, or external disk/stream merges. Trade-off: O(n) extra memory.',
     howToRead: 'Sky = comparing Left (L) vs. Right (R) fronts, rose = writing chosen value at W, dimmed bars = outside active [left..right] merge range.',
   },
 };
@@ -194,6 +196,7 @@ export function SortingView() {
         title={copy.title}
         realWorldUses={copy.realWorld}
         goal={copy.goal}
+        whenToUse={copy.whenToUse}
         howToRead={copy.howToRead}
         scenarios={SORT_SCENARIOS}
         activeScenarioId={scenarioId}

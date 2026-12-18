@@ -64,6 +64,7 @@ function DpGuide({
             <span className="font-mono text-slate-100">≤ {capacity} {knapsackScenario.unit}</span> to maximize total value.
           </>
         }
+        whenToUse="Use when discrete items can each be picked at most once under a bounded integer budget (where greedy value/weight ratio fails). Avoid when budget W is huge (pseudo-polynomial O(n · W))."
         howToRead={
           <>
             <span className="font-mono text-slate-200">dp[i][w]</span> = best value with first <span className="font-mono">i</span> items in budget <span className="font-mono">w</span>.{' '}
@@ -100,6 +101,7 @@ function DpGuide({
           <span className="font-mono text-slate-100">&quot;{strB}&quot;</span> in left-to-right order (gaps allowed).
         </>
       }
+      whenToUse="Use when comparing two ordered sequences with gaps allowed (code diffs, DNA strands, edit distance) and O(m · n) fits in memory. For huge files, narrow the search band (e.g., Myers diff)."
       howToRead={
         <>
           <span className="font-mono text-slate-200">dp[i][j]</span> = LCS length of prefixes <span className="font-mono">A[0..i)</span> &amp; <span className="font-mono">B[0..j)</span>. Match → <span className="font-mono text-sky-300">1 + diagonal</span>; mismatch → <span className="font-mono text-sky-300">max(up, left)</span>; <span className="text-emerald-300">emerald</span> = backtrack path.
