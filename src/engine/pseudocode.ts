@@ -1,5 +1,6 @@
 import type { DpProblem, DpSnapshot } from './dp';
 import type { HashMode, HashSnapshot } from './hashing';
+import type { HeapOpKind, HeapSnapshot } from './heap';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
 
 export interface CodeLine {
@@ -114,6 +115,53 @@ export function activeHashingLine(mode: HashMode, state: HashSnapshot, descripti
   if (description.startsWith('Inspect bucket') || description.startsWith('Found') || description.includes('not found')) return 'lookup';
   if (state.activeBucket !== null) return 'mutate';
   return null;
+}
+
+export const HEAP_CODE: Readonly<Record<HeapOpKind, CodeTemplate>> = {
+  push: {
+    title: 'def heappush(heap, value):',
+    useCase: 'Insert job/event into priority queue in O(log n)',
+    lines: [
+      { id: 'append', text: 'heap.append(value); i = len(heap) - 1' },
+      { id: 'compare', text: 'while i > 0 and higher_priority(heap[i], heap[(i - 1) // 2]):', blankHint: 'Compare child with parent (i - 1) // 2' },
+      { id: 'swap', text: '    p = (i - 1) // 2; heap[i], heap[p] = heap[p], heap[i]; i = p', blankHint: 'Swap child up with parent and continue bubbling' },
+    ],
+  },
+  pop: {
+    title: 'def heappop(heap):',
+    useCase: 'Dispatch highest-priority root in O(log n)',
+    lines: [
+      { id: 'extract', text: 'root = heap[0]; heap[0] = heap.pop()  # move last leaf to root', blankHint: 'Save root and promote last element to index 0' },
+      { id: 'compare', text: 'best = pick_higher_priority_child(heap, 2*i + 1, 2*i + 2)', blankHint: 'Pick higher-priority child among left=2i+1 and right=2i+2' },
+      { id: 'swap', text: 'if best != i: heap[i], heap[best] = heap[best], heap[i]; i = best', blankHint: 'Swap down with better child until heap order holds' },
+    ],
+  },
+  heapify: {
+    title: 'def heapify(arr):',
+    useCase: 'Build priority queue from raw batch in O(n)',
+    lines: [
+      { id: 'loop', text: 'for i in range(len(arr) // 2 - 1, -1, -1):', blankHint: 'Start at last internal node (n // 2 - 1) down to 0' },
+      { id: 'compare', text: '    best = pick_higher_priority_child(arr, 2*i + 1, 2*i + 2)', blankHint: 'Find best child in subtree rooted at i' },
+      { id: 'swap', text: '    if best != i: arr[i], arr[best] = arr[best], arr[i]  # sift down', blankHint: 'Swap and continue sifting down subtree' },
+    ],
+  },
+};
+
+export function activeHeapLine(state: HeapSnapshot, description: string): string | null {
+  if (state.op === 'push') {
+    if (description.startsWith('Append')) return 'append';
+    if (state.swapIndices.length > 0) return 'swap';
+    return 'compare';
+  }
+  if (state.op === 'pop') {
+    if (description.startsWith('Extract') || description.startsWith('Placed') || description.startsWith('Popped')) return 'extract';
+    if (state.swapIndices.length > 0) return 'swap';
+    return 'compare';
+  }
+  if (description.startsWith('Heapify complete')) return null;
+  if (description.startsWith('Bottom-up') || description.startsWith('Sift down') || description.startsWith('Array has')) return 'loop';
+  if (state.swapIndices.length > 0) return 'swap';
+  return 'compare';
 }
 
 export function activeDpLine(problem: DpProblem, state: DpSnapshot): string | null {

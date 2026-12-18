@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import {
   HEAP_SCENARIOS,
   MAX_HEAP_SIZE,
+  parseHeapArray,
   parseHeapValue,
+  runHeapifyTrace,
   runHeapPopTrace,
   runHeapPushTrace,
   runHeapScenarioTrace,
@@ -10,15 +12,16 @@ import {
   type HeapScenarioId,
   type HeapSnapshot,
 } from '../engine/heap';
+import { activeHeapLine, HEAP_CODE } from '../engine/pseudocode';
 import { DEFAULT_SPEED_MS, type TraceResult } from '../engine/trace';
+import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 import { ProblemBanner } from './ProblemBanner';
 
 function nodeCoords(index: number): { x: number; y: number } {
   const level = Math.floor(Math.log2(index + 1));
   const offset = index - (2 ** level - 1);
-  const slots = 2 ** level;
-  return { x: ((offset + 0.5) / slots) * 640, y: 34 + level * 58 };
+  return { x: ((offset + 0.5) / 2 ** level) * 640, y: 34 + level * 58 };
 }
 
 function nodeTone(idx: number, state: HeapSnapshot): { fill: string; stroke: string; cell: string } {
@@ -77,6 +80,51 @@ function HeapArrayStrip({ state }: { state: HeapSnapshot }) {
   );
 }
 
+interface HeapControlsProps {
+  kind: HeapKind;
+  pushInput: string;
+  heapifyInput: string;
+  size: number;
+  poppedValue: number | null;
+  error: string | null;
+  onKindChange: (kind: HeapKind) => void;
+  onPushInput: (v: string) => void;
+  onHeapifyInput: (v: string) => void;
+  onPush: () => void;
+  onPop: () => void;
+  onHeapify: (e: FormEvent) => void;
+}
+
+function HeapControls(p: HeapControlsProps) {
+  return (
+    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+            {(['min', 'max'] as const).map((k) => (
+              <button key={k} type="button" onClick={() => p.onKindChange(k)} className={`rounded-md px-3 py-1 text-xs font-medium transition ${p.kind === k ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'}`}>
+                {k === 'min' ? 'Min-Heap' : 'Max-Heap'}
+              </button>
+            ))}
+          </div>
+          <input type="text" aria-label="Push value" value={p.pushInput} onChange={(e) => p.onPushInput(e.target.value)} placeholder="Value" className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm font-mono text-slate-100" />
+          <button type="button" onClick={p.onPush} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Push</button>
+          <button type="button" onClick={p.onPop} className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-900/60">Pop Root</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <span className="rounded-md bg-slate-800 px-2.5 py-1 text-indigo-300">Size: {p.size}/{MAX_HEAP_SIZE}</span>
+          {p.poppedValue !== null && <span className="rounded-md border border-emerald-500/40 bg-emerald-950/60 px-2.5 py-1 text-emerald-200">Popped: {p.poppedValue}</span>}
+        </div>
+      </div>
+      <form onSubmit={p.onHeapify} className="flex flex-wrap items-center gap-2">
+        <input type="text" aria-label="Heapify array" value={p.heapifyInput} onChange={(e) => p.onHeapifyInput(e.target.value)} placeholder="40, 15, 30, 50, 20, 10" className="flex-1 min-w-52 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100" />
+        <button type="submit" className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">Heapify</button>
+      </form>
+      {p.error && <p role="alert" className="text-xs text-rose-400">{p.error}</p>}
+    </div>
+  );
+}
+
 export function HeapView() {
   const [kind, setKind] = useState<HeapKind>('min');
   const [scenarioId, setScenarioId] = useState<HeapScenarioId>('scheduler');
@@ -85,6 +133,7 @@ export function HeapView() {
     return { trace: p.trace, values: p.finalValues };
   });
   const [pushInput, setPushInput] = useState('5');
+  const [heapifyInput, setHeapifyInput] = useState('40, 15, 30, 50, 20, 10');
   const [error, setError] = useState<string | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -92,12 +141,19 @@ export function HeapView() {
 
   const current = session.trace.steps[Math.min(stepIndex, session.trace.steps.length - 1)];
   const setRun = (trace: TraceResult<HeapSnapshot>, values: readonly number[]) => {
-    setSession({ trace, values }); setError(null); setIsPlaying(false); setStepIndex(0);
+    setSession({ trace, values });
+    setError(null);
+    setIsPlaying(false);
+    setStepIndex(0);
   };
   const loadScenario = (nextKind: HeapKind, nextId: HeapScenarioId) => {
     const sc = HEAP_SCENARIOS.find((s) => s.id === nextId) ?? HEAP_SCENARIOS[0];
     const p = runHeapScenarioTrace(nextKind, nextId);
-    setKind(nextKind); setScenarioId(nextId); setPushInput(String(sc.pushNext)); setRun(p.trace, p.finalValues);
+    setKind(nextKind);
+    setScenarioId(nextId);
+    setPushInput(String(sc.pushNext));
+    setHeapifyInput(sc.values.join(', '));
+    setRun(p.trace, p.finalValues);
   };
   const handlePush = () => {
     const parsed = parseHeapValue(pushInput);
@@ -111,6 +167,14 @@ export function HeapView() {
     if (!res.ok) { setError(res.error); return; }
     setRun(res.trace, res.finalValues);
   };
+  const handleHeapify = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = parseHeapArray(heapifyInput);
+    if (!parsed.ok) { setError(parsed.error); return; }
+    const res = runHeapifyTrace(parsed.values, kind);
+    if (!res.ok) { setError(res.error); return; }
+    setRun(res.trace, res.finalValues);
+  };
 
   return (
     <div className="space-y-4">
@@ -118,40 +182,18 @@ export function HeapView() {
         testId="heap-guide"
         title={kind === 'min' ? 'Binary Min-Heap (Priority Queue)' : 'Binary Max-Heap (Priority Queue)'}
         realWorldUses="Task/timer schedulers, Top-K streaming alerts, Dijkstra shortest path, ER triage"
-        goal={<>Maintain the {kind === 'min' ? 'smallest' : 'largest'} element at root <span className="font-mono text-slate-100">arr[0]</span> with <span className="font-mono text-sky-300">O(log n)</span> push &amp; pop.</>}
+        goal={<>Maintain the {kind === 'min' ? 'smallest' : 'largest'} element at root <span className="font-mono text-slate-100">arr[0]</span> with <span className="font-mono text-sky-300">O(log n)</span> push/pop and <span className="font-mono text-sky-300">O(n)</span> bottom-up heapify.</>}
         howToRead="Every tree node [i] maps directly to backing array index i: parent=(i-1)//2, left=2i+1, right=2i+2. Sky = comparing, rose = swapping."
         scenarios={HEAP_SCENARIOS}
         activeScenarioId={scenarioId}
         onSelectScenario={(id) => loadScenario(kind, id as HeapScenarioId)}
       />
-
-      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
-              {(['min', 'max'] as const).map((k) => (
-                <button key={k} type="button" onClick={() => loadScenario(k, scenarioId)} className={`rounded-md px-3 py-1 text-xs font-medium transition ${kind === k ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'}`}>
-                  {k === 'min' ? 'Min-Heap' : 'Max-Heap'}
-                </button>
-              ))}
-            </div>
-            <input type="text" aria-label="Push value" value={pushInput} onChange={(e) => setPushInput(e.target.value)} placeholder="Value" className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm font-mono text-slate-100" />
-            <button type="button" onClick={handlePush} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Push</button>
-            <button type="button" onClick={handlePop} className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-900/60">Pop Root</button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-indigo-300">Size: {current.state.values.length}/{MAX_HEAP_SIZE}</span>
-            {current.state.poppedValue !== null && <span className="rounded-md border border-emerald-500/40 bg-emerald-950/60 px-2.5 py-1 text-emerald-200">Popped: {current.state.poppedValue}</span>}
-          </div>
-        </div>
-        {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
-      </div>
-
+      <HeapControls kind={kind} pushInput={pushInput} heapifyInput={heapifyInput} size={current.state.values.length} poppedValue={current.state.poppedValue} error={error} onKindChange={(k) => loadScenario(k, scenarioId)} onPushInput={setPushInput} onHeapifyInput={setHeapifyInput} onPush={handlePush} onPop={handlePop} onHeapify={handleHeapify} />
       <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
         <HeapTreeSvg state={current.state} />
         <HeapArrayStrip state={current.state} />
       </div>
-
+      <CodePanel key={current.state.op} template={HEAP_CODE[current.state.op]} activeLineId={activeHeapLine(current.state, current.description)} />
       <PlaybackControls stepIndex={stepIndex} totalSteps={session.trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={current.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
     </div>
   );

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   isValidHeap,
   MAX_HEAP_SIZE,
+  parseHeapArray,
   parseHeapValue,
+  runHeapifyTrace,
   runHeapPopTrace,
   runHeapPushTrace,
   type HeapKind,
@@ -55,5 +57,36 @@ describe('Heap edge cases', () => {
     expect(full).toEqual(fullCopy);
 
     expect(runHeapPopTrace([], 'min')).toEqual({ ok: false, error: 'Heap is empty — nothing to pop.' });
+  });
+});
+
+describe('Heapify', () => {
+  it('builds valid Min/Max heaps bottom-up from reversed, duplicate, and 0/1-element arrays', () => {
+    expect(isValidHeap([20, 10], 'min')).toBe(false);
+    expect(isValidHeap([10, 20], 'max')).toBe(false);
+
+    for (const kind of ['min', 'max'] as HeapKind[]) {
+      for (const sample of [[], [7], [9, 8, 7, 6, 5, 4, 3, 2, 1], [5, 5, 2, 8, 2, 8]]) {
+        const before = [...sample];
+        const res = runHeapifyTrace(sample, kind);
+        expect(res.ok).toBe(true);
+        if (!res.ok) continue;
+        expect(sample).toEqual(before);
+        expect(isValidHeap(res.finalValues, kind)).toBe(true);
+        expect([...res.finalValues].sort((a, b) => a - b)).toEqual([...sample].sort((a, b) => a - b));
+        if (sample.length >= 2) {
+          const expectedStart = Math.floor(sample.length / 2) - 1;
+          expect(res.trace.steps[0].state.formula).toContain(String(expectedStart));
+        }
+      }
+    }
+  });
+
+  it('rejects blank, non-numeric, unsafe integer, or >15-element heapify inputs', () => {
+    expect(parseHeapArray('   ')).toEqual({ ok: false, error: 'Enter comma-separated integers (max 15).' });
+    expect(parseHeapArray('10, bad, 3')).toEqual({ ok: false, error: 'Invalid integer "bad".' });
+    expect(parseHeapArray('9007199254740993')).toEqual({ ok: false, error: 'Integer out of safe range: "9007199254740993".' });
+    expect(parseHeapArray(Array.from({ length: 16 }, (_, i) => i + 1).join(','))).toEqual({ ok: false, error: `Enter at most ${MAX_HEAP_SIZE} integers.` });
+    expect(parseHeapArray(' 9, 4, 7, 1 ')).toEqual({ ok: true, values: [9, 4, 7, 1] });
   });
 });

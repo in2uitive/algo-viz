@@ -40,7 +40,23 @@ export function parseHeapValue(raw: string): { readonly ok: true; readonly value
   const trimmed = raw.trim();
   if (!trimmed) return { ok: false, error: 'Enter an integer value to push.' };
   if (!/^-?\d+$/.test(trimmed)) return { ok: false, error: `Invalid integer "${trimmed}".` };
-  return { ok: true, value: Number(trimmed) };
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) return { ok: false, error: `Integer out of safe range: "${trimmed}".` };
+  return { ok: true, value: value === 0 ? 0 : value };
+}
+
+export function parseHeapArray(raw: string): { readonly ok: true; readonly values: number[] } | { readonly ok: false; readonly error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false, error: `Enter comma-separated integers (max ${MAX_HEAP_SIZE}).` };
+  const parts = trimmed.split(',').map((p) => p.trim());
+  if (parts.length > MAX_HEAP_SIZE) return { ok: false, error: `Enter at most ${MAX_HEAP_SIZE} integers.` };
+  const values: number[] = [];
+  for (const part of parts) {
+    const parsed = parseHeapValue(part);
+    if (!parsed.ok) return parsed;
+    values.push(parsed.value);
+  }
+  return { ok: true, values };
 }
 
 interface HeapCtx { arr: number[]; kind: HeapKind; op: HeapOpKind; steps: TraceStep<HeapSnapshot>[]; poppedValue: number | null }
@@ -146,4 +162,26 @@ export function runHeapScenarioTrace(kind: HeapKind, scenarioId: HeapScenarioId)
     values = [...res.finalValues];
   }
   return { finalValues: values, trace: { algorithm: `${heapLabel(kind)} (${scenario.label})`, complexity: { time: 'O(log n) push/pop', space: 'O(n)' }, steps } };
+}
+
+export function runHeapifyTrace(values: readonly number[], kind: HeapKind): HeapOpResult {
+  if (values.length > MAX_HEAP_SIZE) return { ok: false, error: `Enter at most ${MAX_HEAP_SIZE} integers.` };
+  const ctx: HeapCtx = { arr: [...values], kind, op: 'heapify', steps: [], poppedValue: null };
+  if (ctx.arr.length <= 1) {
+    pushStep(ctx, 'Array has fewer than 2 elements — already a valid heap.', { activeIndex: ctx.arr.length === 1 ? 0 : null, formula: `n = ${ctx.arr.length}` });
+  } else {
+    const start = Math.floor(ctx.arr.length / 2) - 1;
+    pushStep(ctx, `Bottom-up Heapify: sift down internal nodes from index ${start} down to 0`, { activeIndex: start, formula: `start = n // 2 - 1 = ${start}` });
+    for (let i = start; i >= 0; i -= 1) {
+      pushStep(ctx, `Sift down subtree rooted at index [${i}]=${ctx.arr[i]}`, { activeIndex: i, formula: `i = ${i} (parent of ${2 * i + 1})` });
+      siftDown(ctx, i);
+    }
+    pushStep(ctx, `Heapify complete — valid ${heapLabel(kind)} built in O(n).`, { formula: `root = arr[0] (${ctx.arr[0]})` });
+  }
+  return {
+    ok: true,
+    finalValues: [...ctx.arr],
+    poppedValue: null,
+    trace: { algorithm: `${heapLabel(kind)} (Heapify)`, complexity: { time: 'O(n)', space: 'O(1)' }, steps: ctx.steps },
+  };
 }
