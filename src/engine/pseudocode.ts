@@ -106,10 +106,10 @@ export function activeHashingLine(mode: HashMode, state: HashSnapshot, descripti
   if (description.startsWith('Compute')) return 'hash';
   if (mode === 'probing') {
     if (description.startsWith('Deleted')) return 'delete';
-    if (state.probedBuckets.length > 0) return 'probe';
+    if (description.startsWith('Probe from') || state.probedBuckets.length > 0) return 'probe';
     return null;
   }
-  if (description.startsWith('Found') || description.includes('not found')) return 'lookup';
+  if (description.startsWith('Inspect bucket') || description.startsWith('Found') || description.includes('not found')) return 'lookup';
   if (state.activeBucket !== null) return 'mutate';
   return null;
 }

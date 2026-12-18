@@ -80,6 +80,7 @@ function rehashIfNeeded(ctx: HashCtx): void {
 function applyInsert(ctx: HashCtx, key: string, value: string, bucket: number, calc: string): void {
   if (ctx.mode === 'chaining') {
     const list = ctx.slots[bucket].entries;
+    pushStep(ctx, `Inspect bucket ${bucket} chain (${list.length} item${list.length === 1 ? '' : 's'}) for "${key}"`, { activeBucket: bucket, hashCalc: calc });
     const existing = list.findIndex((e) => e.key === key);
     if (existing >= 0) { list[existing] = { key, value }; pushStep(ctx, `Updated "${key}" = "${value}" in bucket ${bucket}`, { activeBucket: bucket, hashCalc: calc }); }
     else { list.push({ key, value }); ctx.size += 1; pushStep(ctx, `Appended "${key}": "${value}" to bucket ${bucket} chain`, { activeBucket: bucket, hashCalc: calc }); }
@@ -95,7 +96,9 @@ function applyInsert(ctx: HashCtx, key: string, value: string, bucket: number, c
 
 function applySearch(ctx: HashCtx, key: string, bucket: number, calc: string): string | null {
   if (ctx.mode === 'chaining') {
-    const match = ctx.slots[bucket].entries.find((e) => e.key === key);
+    const list = ctx.slots[bucket].entries;
+    pushStep(ctx, `Inspect bucket ${bucket} chain (${list.length} item${list.length === 1 ? '' : 's'}) for "${key}"`, { activeBucket: bucket, hashCalc: calc });
+    const match = list.find((e) => e.key === key);
     pushStep(ctx, match ? `Found "${key}" = "${match.value}" in bucket ${bucket}` : `"${key}" not found in bucket ${bucket}`, { activeBucket: bucket, hashCalc: calc });
     return match ? match.value : null;
   }
@@ -108,6 +111,7 @@ function applySearch(ctx: HashCtx, key: string, bucket: number, calc: string): s
 function applyDelete(ctx: HashCtx, key: string, bucket: number, calc: string): void {
   if (ctx.mode === 'chaining') {
     const list = ctx.slots[bucket].entries;
+    pushStep(ctx, `Inspect bucket ${bucket} chain (${list.length} item${list.length === 1 ? '' : 's'}) for "${key}"`, { activeBucket: bucket, hashCalc: calc });
     const idx = list.findIndex((e) => e.key === key);
     if (idx >= 0) { list.splice(idx, 1); ctx.size -= 1; pushStep(ctx, `Removed "${key}" from bucket ${bucket}`, { activeBucket: bucket, hashCalc: calc }); }
     else pushStep(ctx, `"${key}" not found in bucket ${bucket}`, { activeBucket: bucket, hashCalc: calc });
@@ -115,6 +119,7 @@ function applyDelete(ctx: HashCtx, key: string, bucket: number, calc: string): v
   }
   const { found, visited } = probeSlot(ctx, key, bucket);
   if (found >= 0) {
+    pushStep(ctx, `Probe from slot ${bucket} → located "${key}" at slot ${found}`, { activeBucket: found, probedBuckets: visited, hashCalc: calc });
     ctx.slots[found] = { entries: [], tombstone: true };
     ctx.size -= 1;
     pushStep(ctx, `Deleted "${key}" at slot ${found} (marked TOMBSTONE to preserve probe chains)`, { activeBucket: found, probedBuckets: visited, hashCalc: calc });

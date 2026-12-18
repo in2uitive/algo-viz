@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DP_CODE, SORTING_CODE } from '../engine/pseudocode';
+import { activeHashingLine, DP_CODE, SORTING_CODE } from '../engine/pseudocode';
+import { createHashTableState, runHashOperationTrace } from '../engine/hashing';
 import { CodePanel } from './CodePanel';
 
 afterEach(cleanup);
@@ -26,5 +27,13 @@ describe('CodePanel', () => {
   it('renders DP skeletal code templates cleanly', () => {
     render(<CodePanel template={DP_CODE.knapsack} activeLineId="take" />);
     expect(document.querySelector('[data-code-active="true"]')).toHaveTextContent(/Math\.max/);
+  });
+
+  it('walks through hashing skeletal lines 1 -> 2 -> 3 sequentially without skipping line 2', () => {
+    const res = runHashOperationTrace(createHashTableState('chaining', 4), { type: 'insert', key: 'auth', value: 'jwt' });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const lineIds = res.trace.steps.map((s) => activeHashingLine('chaining', s.state, s.description));
+    expect(lineIds).toEqual(['hash', 'lookup', 'mutate']);
   });
 });
