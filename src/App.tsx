@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { DpView } from './components/DpView';
+import { GraphView } from './components/GraphView';
 import { HashingView } from './components/HashingView';
 import { HeapView } from './components/HeapView';
 import { SortingView } from './components/SortingView';
 
-type ModuleTab = 'sorting' | 'hashing' | 'dp' | 'heap';
+type ModuleTab = 'sorting' | 'hashing' | 'dp' | 'heap' | 'graph';
 
 const TABS: readonly { id: ModuleTab; label: string; enabled: boolean }[] = [
   { id: 'sorting', label: 'Sorting', enabled: true },
   { id: 'hashing', label: 'Hashing', enabled: true },
   { id: 'dp', label: 'Dynamic Programming', enabled: true },
   { id: 'heap', label: 'Heap', enabled: true },
+  { id: 'graph', label: 'Graph', enabled: true },
 ];
 
 export function App() {
@@ -37,6 +39,7 @@ export function App() {
         {activeTab === 'hashing' && <HashingView />}
         {activeTab === 'dp' && <DpView />}
         {activeTab === 'heap' && <HeapView />}
+        {activeTab === 'graph' && <GraphView />}
       </main>
     </div>
   );
