@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EmbeddingsView } from './EmbeddingsView';
 import { FfnView } from './FfnView';
 import { ResidualNormView } from './ResidualNormView';
 import { SelfAttentionView } from './SelfAttentionView';
@@ -7,7 +8,7 @@ import { TransformerBlockView, type LlmTargetTab } from './TransformerBlockView'
 
 const MODULES: readonly { id: LlmTargetTab; label: string; enabled: boolean }[] = [
   { id: 'overview', label: 'Full Block', enabled: true },
-  { id: 'embeddings', label: 'Embeddings (Soon)', enabled: false },
+  { id: 'embeddings', label: 'Embeddings', enabled: true },
   { id: 'self-attention', label: 'Self-Attention', enabled: true },
   { id: 'kv-cache', label: 'KV Cache (Soon)', enabled: false },
   { id: 'ffn', label: 'FFN / MLP', enabled: true },
@@ -29,6 +30,7 @@ export function LlmView() {
         ))}
       </div>
       {active === 'overview' && <TransformerBlockView onNavigate={setActive} enabledTabs={ENABLED_SET} />}
+      {active === 'embeddings' && <EmbeddingsView />}
       {active === 'self-attention' && <SelfAttentionView />}
       {active === 'ffn' && <FfnView />}
       {active === 'residual-norm' && <ResidualNormView />}

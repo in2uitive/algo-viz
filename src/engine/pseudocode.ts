@@ -1,5 +1,6 @@
 import type { ConsistentHashSnapshot } from './consistentHashing';
 import type { DpProblem, DpSnapshot } from './dp';
+import type { EmbeddingsSnapshot } from './embeddings';
 import type { FfnSnapshot } from './ffn';
 import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
@@ -361,3 +362,18 @@ export const TRANSFORMER_BLOCK_CODE: CodeTemplate = {
     { id: 'out', text: 'return sample(lm_head(norm(x)), T, top_k, top_p)', blankHint: 'Project final hidden state to next-token probs' },
   ],
 };
+
+export const EMBEDDINGS_CODE: CodeTemplate = {
+  title: 'def embed_with_position(text, emb_table):',
+  useCase: 'Convert raw user prompt into position-aware input vectors for layer 1',
+  lines: [
+    { id: 'tokenize', text: 'ids = tokenizer.encode(text)  # text -> vocab IDs', blankHint: 'Split text into token IDs' },
+    { id: 'lookup', text: 'tok_emb = emb_table[ids]  # shape (n, d)', blankHint: 'Fetch learned embedding vector per ID' },
+    { id: 'position', text: 'pe = sin_cos_pe(positions, d)  # values in [-1, 1]', blankHint: 'Compute alternating sin/cos position wave' },
+    { id: 'combine', text: 'return tok_emb + pe  # position-aware inputs', blankHint: 'Add positional encoding to token embeddings' },
+  ],
+};
+
+export function activeEmbeddingsLine(state: EmbeddingsSnapshot): string | null {
+  return state.phase;
+}
