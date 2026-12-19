@@ -5,6 +5,7 @@ import type { FfnSnapshot } from './ffn';
 import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
+import type { KvCacheSnapshot } from './kvCache';
 import type { LruSnapshot } from './lruCache';
 import type { RateLimiterMode, RateLimiterSnapshot } from './rateLimiter';
 import type { ResidualNormSnapshot } from './residualNorm';
@@ -376,4 +377,20 @@ export const EMBEDDINGS_CODE: CodeTemplate = {
 
 export function activeEmbeddingsLine(state: EmbeddingsSnapshot): string | null {
   return state.phase;
+}
+
+export const KV_CACHE_CODE: CodeTemplate = {
+  title: 'def decode_step(token, cache, use_cache=True):',
+  useCase: 'Fast autoregressive LLM token streaming (vLLM / TGI / TensorRT-LLM)',
+  lines: [
+    { id: 'prefill', text: 'K_all, V_all = proj_kv(prompt)  # initial prefill', blankHint: 'Compute K and V once for all prompt tokens' },
+    { id: 'lookup', text: 'if use_cache: k_new, v_new = proj_kv(token)  # 1 token', blankHint: 'Project only the newest token when cache is enabled' },
+    { id: 'append', text: '    K_all = cat([cache.K, k_new]); V_all = cat([cache.V, v_new])', blankHint: 'Reuse cached K/V slots and append the new token' },
+    { id: 'compute', text: 'else: K_all, V_all = proj_kv(all_tokens)  # recompute all', blankHint: 'Without KV cache, every step recomputes the full history' },
+  ],
+};
+
+export function activeKvCacheLine(state: KvCacheSnapshot): string | null {
+  if (state.phase === 'prefill') return 'prefill';
+  return state.useCache ? 'append' : 'compute';
 }

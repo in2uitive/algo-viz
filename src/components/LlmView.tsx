@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { EmbeddingsView } from './EmbeddingsView';
 import { FfnView } from './FfnView';
+import { KvCacheView } from './KvCacheView';
 import { ResidualNormView } from './ResidualNormView';
 import { SelfAttentionView } from './SelfAttentionView';
 import { SoftmaxSamplingView } from './SoftmaxSamplingView';
@@ -10,7 +11,7 @@ const MODULES: readonly { id: LlmTargetTab; label: string; enabled: boolean }[] 
   { id: 'overview', label: 'Full Block', enabled: true },
   { id: 'embeddings', label: 'Embeddings', enabled: true },
   { id: 'self-attention', label: 'Self-Attention', enabled: true },
-  { id: 'kv-cache', label: 'KV Cache (Soon)', enabled: false },
+  { id: 'kv-cache', label: 'KV Cache', enabled: true },
   { id: 'ffn', label: 'FFN / MLP', enabled: true },
   { id: 'residual-norm', label: 'Residual & LayerNorm', enabled: true },
   { id: 'softmax-sampling', label: 'Output Softmax', enabled: true },
@@ -32,6 +33,7 @@ export function LlmView() {
       {active === 'overview' && <TransformerBlockView onNavigate={setActive} enabledTabs={ENABLED_SET} />}
       {active === 'embeddings' && <EmbeddingsView />}
       {active === 'self-attention' && <SelfAttentionView />}
+      {active === 'kv-cache' && <KvCacheView />}
       {active === 'ffn' && <FfnView />}
       {active === 'residual-norm' && <ResidualNormView />}
       {active === 'softmax-sampling' && <SoftmaxSamplingView />}
