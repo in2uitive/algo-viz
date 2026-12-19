@@ -57,7 +57,7 @@ function ChartLegend({ algorithm, activeRange }: { algorithm: SortingAlgorithm; 
   const rangeLabel = algorithm === 'quicksort' ? 'Partition' : 'Range';
   return (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap gap-x-3 gap-y-1.5 sm:gap-4">
         {LEGEND.map(([color, label]) => (
           <span key={label} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-sm ${color}`} />{label}</span>
         ))}
@@ -77,7 +77,7 @@ function ChartLegend({ algorithm, activeRange }: { algorithm: SortingAlgorithm; 
 
 function PointerRow({ count, pointers }: { count: number; pointers: Readonly<Record<string, number>> }) {
   return (
-    <div className="mt-1 flex min-h-5 gap-1.5">
+    <div className="mt-1 flex min-h-5 gap-0.5 sm:gap-1.5">
       {Array.from({ length: count }, (_, idx) => {
         const tags = Object.entries(pointers).filter(([, pos]) => pos === idx).map(([name]) => name);
         return (
@@ -98,29 +98,29 @@ function BarChart({ state, algorithm }: { state: SortingSnapshot; algorithm: Sor
   const bubbleLeft = state.callout ? Math.min(82, Math.max(18, ((state.callout.index + 0.5) / count) * 100)) : 50;
   const bubbleTone = state.swapIndices.length > 0 ? 'border-rose-400/60 bg-rose-950/90 text-rose-100' : state.activeIndices.length > 0 ? 'border-sky-400/60 bg-sky-950/90 text-sky-100' : 'border-amber-400/60 bg-amber-950/90 text-amber-100';
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 sm:p-4">
       <ChartLegend algorithm={algorithm} activeRange={state.activeRange} />
-      <div className="relative rounded-lg bg-slate-950/70 px-4 pt-14 pb-3">
+      <div className="relative overflow-x-auto rounded-lg bg-slate-950/70 px-2 pt-14 pb-2.5 sm:px-4 sm:pb-3">
         {state.callout && (
-          <div data-testid="operation-bubble" style={{ left: `${bubbleLeft}%` }} className={`pointer-events-none absolute top-2.5 -translate-x-1/2 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium shadow-lg transition-all duration-150 ${bubbleTone}`}>
+          <div data-testid="operation-bubble" style={{ left: `${bubbleLeft}%` }} className={`pointer-events-none absolute top-2 max-w-[calc(100%-1rem)] -translate-x-1/2 truncate rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-lg transition-all duration-150 sm:top-2.5 sm:max-w-none sm:whitespace-nowrap sm:px-3 sm:text-xs ${bubbleTone}`}>
             {state.callout.text}
             <span className="absolute left-1/2 -bottom-1.5 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r border-b border-inherit bg-inherit" />
           </div>
         )}
-        <div className="flex h-56 items-end gap-1.5">
+        <div className="flex h-44 items-end gap-0.5 sm:h-56 sm:gap-1.5">
           {state.values.map((value, idx) => {
             const dim = isInRange(idx, state.activeRange) ? 'opacity-100' : state.sortedIndices.includes(idx) ? 'opacity-65' : 'opacity-30';
             return (
               <div key={idx} className={`flex h-full flex-1 flex-col items-center justify-end gap-1 min-w-0 transition-opacity duration-150 ${dim}`}>
-                <span className="text-[10px] font-mono text-slate-300 truncate">{value}</span>
+                <span className="text-[8px] font-mono text-slate-300 truncate sm:text-[10px]">{value}</span>
                 <div style={{ height: `${Math.max(8, Math.round((Math.abs(value) / maxAbs) * 100))}%` }} className={`w-full rounded-t transition-all duration-150 ${barColor(idx, state)}`} />
               </div>
             );
           })}
         </div>
-        <div className="mt-1.5 flex gap-1.5 border-t border-slate-800/80 pt-1.5">
+        <div className="mt-1.5 flex gap-0.5 border-t border-slate-800/80 pt-1.5 sm:gap-1.5">
           {state.values.map((_, idx) => (
-            <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 rounded-b text-center text-[10px] font-mono tabular-nums ${isInRange(idx, state.activeRange) && state.activeRange ? 'bg-indigo-500/15' : ''} ${indexColor(idx, state)}`}>{idx}</div>
+            <div key={idx} data-testid={`bar-index-${idx}`} className={`flex-1 rounded-b text-center text-[8px] font-mono tabular-nums sm:text-[10px] ${isInRange(idx, state.activeRange) && state.activeRange ? 'bg-indigo-500/15' : ''} ${indexColor(idx, state)}`}>{idx}</div>
           ))}
         </div>
         <PointerRow count={state.values.length} pointers={state.pointers} />
@@ -202,7 +202,7 @@ export function SortingView() {
         activeScenarioId={scenarioId}
         onSelectScenario={selectScenario}
       />
-      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
@@ -213,7 +213,7 @@ export function SortingView() {
             {PRESETS.map((item) => (
               <button key={item.id} type="button" onClick={() => loadPreset(item.id, size)} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${preset === item.id ? 'bg-indigo-600 text-white' : 'border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{item.label}</button>
             ))}
-            <label className="ml-2 flex items-center gap-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2 text-xs text-slate-300 sm:ml-2">
               <span>Size ({size})</span>
               <input type="range" aria-label="Array size" min={5} max={30} value={size} onChange={(e) => loadPreset(preset, Number(e.target.value))} className="w-24 accent-indigo-500" />
             </label>
@@ -224,8 +224,8 @@ export function SortingView() {
             <span className="rounded-md bg-slate-800 px-2.5 py-1 text-slate-300">{algorithm === 'quicksort' ? 'Swaps' : 'Writes'}: {current.state.swaps}</span>
           </div>
         </div>
-        <form onSubmit={handleApply} className="flex flex-wrap items-center gap-2">
-          <input type="text" aria-label="Custom values" value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="42, 17, 8, 99" className="flex-1 min-w-52 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 font-mono" />
+        <form onSubmit={handleApply} className="flex items-center gap-2">
+          <input type="text" aria-label="Custom values" value={customText} onChange={(e) => setCustomText(e.target.value)} placeholder="42, 17, 8, 99" className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 font-mono" />
           <button type="submit" className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">Apply</button>
         </form>
         {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}

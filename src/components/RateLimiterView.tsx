@@ -24,7 +24,7 @@ function RateLimiterGauge({ state }: { state: RateLimiterSnapshot }) {
           <div className="space-y-1.5">
             <div className="flex gap-2">
               {slots.map((filled, idx) => (
-                <div key={idx} className={`flex h-12 flex-1 items-center justify-center rounded-lg border font-mono font-bold transition ${filled ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-200' : 'border-slate-800 bg-slate-900 text-slate-600'}`}>
+                <div key={idx} className={`flex h-10 flex-1 items-center justify-center rounded-lg border font-mono font-bold transition sm:h-12 ${filled ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-200' : 'border-slate-800 bg-slate-900 text-slate-600'}`}>
                   {filled ? '●' : '○'}
                 </div>
               ))}
@@ -102,7 +102,7 @@ export function RateLimiterView() {
         activeScenarioId={scenarioId}
         onSelectScenario={selectScenario}
       />
-      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex gap-1.5 rounded-lg border border-slate-800 bg-slate-950 p-1">
             {([['token-bucket', 'Token Bucket'], ['sliding-window', 'Sliding Window Log']] as const).map(([m, label]) => (

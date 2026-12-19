@@ -35,7 +35,7 @@ export function ProblemBanner({
   return (
     <section
       data-testid={testId}
-      className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-4 py-3 text-xs leading-relaxed text-slate-300 space-y-2"
+      className="rounded-xl border border-indigo-500/25 bg-indigo-950/20 px-3 py-2.5 text-xs leading-relaxed text-slate-300 space-y-2 sm:px-4 sm:py-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-indigo-300">{title}</h2>

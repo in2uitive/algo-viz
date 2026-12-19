@@ -56,7 +56,8 @@ function nodeColors(id: string, state: GraphSnapshot, target: string): { fill: s
 function GraphCanvasSvg({ scenario, state, target }: { scenario: GraphScenario; state: GraphSnapshot; target: string }) {
   const byId = new Map<string, GraphNode>(scenario.nodes.map((n) => [n.id, n]));
   return (
-    <svg viewBox="0 0 640 245" className="h-60 w-full rounded-lg bg-slate-950/70">
+    <div className="overflow-x-auto rounded-lg bg-slate-950/70">
+      <svg viewBox="0 0 640 245" className="h-56 w-full min-w-[460px] sm:h-60 sm:min-w-0">
       <defs>
         <marker id="graph-arrow" viewBox="0 0 10 10" refX="32" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
@@ -88,6 +89,7 @@ function GraphCanvasSvg({ scenario, state, target }: { scenario: GraphScenario; 
         );
       })}
     </svg>
+    </div>
   );
 }
 
@@ -138,7 +140,7 @@ interface GraphControlsProps {
 
 function GraphControls(p: GraphControlsProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
           {(['bfs', 'dfs', 'dijkstra'] as const).map((id) => (
@@ -198,7 +200,7 @@ export function GraphView() {
     <div className="space-y-4">
       <ProblemBanner testId="graph-guide" title={copy.title} realWorldUses={copy.realWorld} goal={copy.goal} whenToUse={copy.whenToUse} howToRead={copy.howToRead} scenarios={GRAPH_SCENARIOS} activeScenarioId={scenarioId} onSelectScenario={selectScenario} />
       <GraphControls algorithm={algorithm} scenario={scenario} start={start} target={target} complexity={trace.complexity.time} onAlgorithm={(a) => { setAlgorithm(a); resetPlayback(); }} onStart={(id) => { setStart(id); resetPlayback(); }} onTarget={(id) => { setTarget(id); resetPlayback(); }} />
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-3 sm:p-4">
         <GraphCanvasSvg scenario={scenario} state={current.state} target={target} />
         <FrontierStrip algorithm={algorithm} scenario={scenario} state={current.state} />
       </div>

@@ -29,10 +29,10 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-slate-800 bg-slate-900/70">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">AlgoViz</h1>
-            <p className="text-xs text-slate-400">Interactive Algorithm &amp; System Design Visualizer</p>
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">AlgoViz</h1>
+            <p className="text-[11px] text-slate-400 sm:text-xs">Interactive Algorithm &amp; System Design Visualizer</p>
           </div>
           <nav aria-label="Learning tracks" className="flex gap-2">
             {TRACKS.map((track) => (
@@ -41,7 +41,7 @@ export function App() {
                 type="button"
                 aria-pressed={activeTrack === track.id}
                 onClick={() => setActiveTrack(track.id)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
                   activeTrack === track.id
                     ? 'bg-indigo-600 text-white'
                     : 'border border-slate-800 bg-slate-900 text-slate-300 hover:text-white'
@@ -53,10 +53,10 @@ export function App() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-6">
+      <main className="mx-auto max-w-5xl px-3.5 py-4 sm:px-6 sm:py-6">
         {activeTrack === 'algorithms' ? (
-          <div className="space-y-4">
-            <div role="tablist" aria-label="Algorithm modules" className="flex flex-wrap gap-2">
+          <div className="space-y-3 sm:space-y-4">
+            <div role="tablist" aria-label="Algorithm modules" className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
               {ALGO_TABS.map((tab) => (
                 <button
                   key={tab.id}
@@ -64,7 +64,7 @@ export function App() {
                   role="tab"
                   aria-selected={activeAlgo === tab.id}
                   onClick={() => setActiveAlgo(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition sm:py-1.5 ${
                     activeAlgo === tab.id
                       ? 'bg-emerald-600 text-white'
                       : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'

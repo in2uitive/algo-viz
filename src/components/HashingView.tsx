@@ -72,14 +72,14 @@ function BucketBoard({ snapshot }: { snapshot: HashSnapshot }) {
   const loadFactor = table.size / table.capacity;
   const loadPct = Math.min(100, Math.round(loadFactor * 100));
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span data-testid="hash-calc" className={`rounded-md border px-2.5 py-1 font-mono ${snapshot.rehashing ? 'bg-amber-950/80 text-amber-200 border-amber-500/40' : 'bg-slate-950 text-sky-300 border-slate-800'}`}>
           {snapshot.hashCalc || 'Ready — run an operation or step through the workload'}
         </span>
         <div className="flex items-center gap-2">
           <span className="text-slate-400">Threshold 0.75</span>
-          <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-800 sm:w-28">
             <div style={{ width: `${loadPct}%` }} className={`h-full transition-all ${loadFactor > LOAD_FACTOR_THRESHOLD ? 'bg-amber-400' : 'bg-indigo-500'}`} />
           </div>
         </div>
@@ -133,7 +133,7 @@ export function HashingView() {
   return (
     <div className="space-y-4">
       <HashingGuide mode={mode} scenarioId={scenarioId} onSelectScenario={(id) => loadScenario(mode, id)} />
-      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
@@ -154,8 +154,8 @@ export function HashingView() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input type="text" aria-label="Hash key" value={keyText} onChange={(e) => setKeyText(e.target.value)} placeholder="Key (e.g. token)" className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100" />
-          <input type="text" aria-label="Hash value" value={valText} onChange={(e) => setValText(e.target.value)} placeholder="Value" className="w-32 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100" />
+          <input type="text" aria-label="Hash key" value={keyText} onChange={(e) => setKeyText(e.target.value)} placeholder="Key (e.g. token)" className="min-w-28 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100 sm:w-40 sm:flex-none" />
+          <input type="text" aria-label="Hash value" value={valText} onChange={(e) => setValText(e.target.value)} placeholder="Value" className="min-w-24 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100 sm:w-32 sm:flex-none" />
           <button type="button" onClick={() => runOp('insert')} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">Insert</button>
           <button type="button" onClick={() => runOp('search')} className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">Search</button>
           <button type="button" onClick={() => runOp('delete')} className="rounded-lg border border-rose-500/40 bg-rose-950/60 px-3 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-900/60">Delete</button>

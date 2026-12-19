@@ -72,10 +72,10 @@ function LruControls(p: LruControlsProps) {
           {caps.map((c) => <option key={c} value={c}>{c} slots</option>)}
         </select>
       </label>
-      <input aria-label="Cache key" value={p.keyInput} onChange={(e) => p.onKey(e.target.value)} placeholder="e.g. /users/1" className="w-32 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100" />
-      <input aria-label="Cache value" value={p.valInput} onChange={(e) => p.onVal(e.target.value)} placeholder="e.g. 200 OK" className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100" />
-      <button type="button" onClick={p.onPut} className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500">Put</button>
-      <button type="button" onClick={p.onGet} className="rounded-md border border-emerald-500/40 bg-emerald-950/40 px-2.5 py-1 font-medium text-emerald-200 hover:bg-emerald-900/50">Get</button>
+      <input aria-label="Cache key" value={p.keyInput} onChange={(e) => p.onKey(e.target.value)} placeholder="e.g. /users/1" className="min-w-28 flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 sm:w-32 sm:flex-none sm:py-1" />
+      <input aria-label="Cache value" value={p.valInput} onChange={(e) => p.onVal(e.target.value)} placeholder="e.g. 200 OK" className="min-w-24 flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 sm:w-28 sm:flex-none sm:py-1" />
+      <button type="button" onClick={p.onPut} className="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500 sm:px-2.5 sm:py-1">Put</button>
+      <button type="button" onClick={p.onGet} className="rounded-md border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 font-medium text-emerald-200 hover:bg-emerald-900/50 sm:px-2.5 sm:py-1">Get</button>
       {p.statusMessage && <span className="text-amber-300">{p.statusMessage}</span>}
     </div>
   );
@@ -104,7 +104,7 @@ export function LruCacheView() {
   return (
     <div className="space-y-4">
       <ProblemBanner testId="lru-banner" title="LRU Cache (Hash Map + Doubly Linked List)" realWorldUses="Redis allkeys-lru, CDN edge caches, OS page caches, browser disk cache" goal="Serve get(key) and put(key, val) in strict O(1) time by pairing a Hash Map for instant node lookup with a Doubly Linked List for O(1) MRU promotion and LRU tail eviction." whenToUse="Use when memory is bounded and recent temporal locality dominates (hot keys are likely to be read again soon), so cold tail entries should be evicted automatically." howToRead="Left = Hash Map (key → DLL node pointer), Right = Doubly Linked List ordered MRU head → LRU tail; amber = active key, rose border = next eviction victim." scenarios={LRU_SCENARIOS} activeScenarioId={scenarioId} onSelectScenario={selectScenario} />
-      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <LruControls capacity={latestState.capacity} keyInput={keyInput} valInput={valInput} statusMessage={step.state.statusMessage} onCap={handleCap} onKey={setKeyInput} onVal={setValInput} onGet={() => runTrace(generateLruGetTrace(latestState, keyInput))} onPut={() => runTrace(generateLruPutTrace(latestState, keyInput, valInput))} />
         <LruDiagram state={step.state} />
       </section>

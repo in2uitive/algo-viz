@@ -20,7 +20,7 @@ export function CodePanel({ template, activeLineId }: CodePanelProps) {
   };
 
   return (
-    <section data-testid="code-panel" className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5">
+    <section data-testid="code-panel" className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-2.5 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">Python</span>
@@ -41,7 +41,7 @@ export function CodePanel({ template, activeLineId }: CodePanelProps) {
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/90 py-2 font-mono text-xs">
+      <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/90 py-2 font-mono text-[11px] sm:text-xs">
         {template.lines.map((line, idx) => {
           const isActive = activeLineId === line.id;
           const isBlank = practiceMode && Boolean(line.blankHint) && !revealedIds.has(line.id);

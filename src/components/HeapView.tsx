@@ -36,7 +36,8 @@ function HeapTreeSvg({ state }: { state: HeapSnapshot }) {
     return <div className="flex h-48 items-center justify-center rounded-lg bg-slate-950/70 font-mono text-xs text-slate-500">Heap is empty — push a value or choose a scenario</div>;
   }
   return (
-    <svg viewBox="0 0 640 245" className="h-56 w-full rounded-lg bg-slate-950/70">
+    <div className="overflow-x-auto rounded-lg bg-slate-950/70">
+      <svg viewBox="0 0 640 245" className="h-52 w-full min-w-[460px] sm:h-56 sm:min-w-0">
       {state.values.map((_, idx) => {
         if (idx === 0) return null;
         const p = nodeCoords(Math.floor((idx - 1) / 2));
@@ -56,6 +57,7 @@ function HeapTreeSvg({ state }: { state: HeapSnapshot }) {
         );
       })}
     </svg>
+    </div>
   );
 }
 
@@ -97,7 +99,7 @@ interface HeapControlsProps {
 
 function HeapControls(p: HeapControlsProps) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
@@ -116,8 +118,8 @@ function HeapControls(p: HeapControlsProps) {
           {p.poppedValue !== null && <span className="rounded-md border border-emerald-500/40 bg-emerald-950/60 px-2.5 py-1 text-emerald-200">Popped: {p.poppedValue}</span>}
         </div>
       </div>
-      <form onSubmit={p.onHeapify} className="flex flex-wrap items-center gap-2">
-        <input type="text" aria-label="Heapify array" value={p.heapifyInput} onChange={(e) => p.onHeapifyInput(e.target.value)} placeholder="40, 15, 30, 50, 20, 10" className="flex-1 min-w-52 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100" />
+      <form onSubmit={p.onHeapify} className="flex items-center gap-2">
+        <input type="text" aria-label="Heapify array" value={p.heapifyInput} onChange={(e) => p.onHeapifyInput(e.target.value)} placeholder="40, 15, 30, 50, 20, 10" className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm font-mono text-slate-100" />
         <button type="submit" className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">Heapify</button>
       </form>
       {p.error && <p role="alert" className="text-xs text-rose-400">{p.error}</p>}
@@ -190,7 +192,7 @@ export function HeapView() {
         onSelectScenario={(id) => loadScenario(kind, id as HeapScenarioId)}
       />
       <HeapControls kind={kind} pushInput={pushInput} heapifyInput={heapifyInput} size={current.state.values.length} poppedValue={current.state.poppedValue} error={error} onKindChange={(k) => loadScenario(k, scenarioId)} onPushInput={setPushInput} onHeapifyInput={setHeapifyInput} onPush={handlePush} onPop={handlePop} onHeapify={handleHeapify} />
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-4">
+      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-4 sm:p-4">
         <HeapTreeSvg state={current.state} />
         <HeapArrayStrip state={current.state} />
       </div>

@@ -13,7 +13,7 @@ interface PlaybackControlsProps {
   onSpeedChange: (ms: number) => void;
 }
 
-const BTN = 'rounded-lg border border-slate-700 bg-slate-800 p-2 text-slate-200 hover:bg-slate-700 disabled:opacity-40';
+const BTN = 'rounded-lg border border-slate-700 bg-slate-800 p-2.5 text-slate-200 hover:bg-slate-700 disabled:opacity-40 sm:p-2';
 
 export function PlaybackControls(props: PlaybackControlsProps) {
   const { stepIndex, totalSteps, isPlaying, speedMs, narration, onStepChange, onPlayingChange, onSpeedChange } = props;
@@ -30,7 +30,7 @@ export function PlaybackControls(props: PlaybackControlsProps) {
   const jump = (next: number) => { onPlayingChange(false); onStepChange(clampStepIndex(next, totalSteps)); };
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+    <section className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Reset" onClick={() => jump(0)} className={BTN}><RotateCcw className="h-4 w-4" /></button>
@@ -59,7 +59,7 @@ export function PlaybackControls(props: PlaybackControlsProps) {
         </div>
       </div>
       <input type="range" aria-label="Timeline scrubber" min={0} max={maxIndex} value={stepIndex} onChange={(e) => jump(Number(e.target.value))} className="w-full accent-indigo-500 cursor-pointer" />
-      <p data-testid="step-narration" className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200 font-mono">{narration}</p>
+      <p data-testid="step-narration" className="break-words rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 font-mono text-xs text-slate-200 sm:text-sm">{narration}</p>
     </section>
   );
 }

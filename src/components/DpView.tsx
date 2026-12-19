@@ -123,7 +123,7 @@ function DpRow({ snapshot, row, r }: { snapshot: DpSnapshot; row: readonly numbe
       <th className="whitespace-nowrap rounded bg-slate-800/60 px-2 py-1 text-left text-slate-300">{snapshot.rowLabels[r]}</th>
       {row.map((val, c) => {
         const role = cellRole(snapshot, r, c);
-        return <td key={c} data-dp-role={role} className={`rounded px-2.5 py-1.5 tabular-nums transition ${CELL_STYLES[role]}`}>{val}</td>;
+        return <td key={c} data-dp-role={role} className={`rounded px-1.5 py-1 tabular-nums transition sm:px-2.5 sm:py-1.5 ${CELL_STYLES[role]}`}>{val}</td>;
       })}
     </tr>
   );
@@ -131,7 +131,7 @@ function DpRow({ snapshot, row, r }: { snapshot: DpSnapshot; row: readonly numbe
 
 function DpTable({ snapshot }: { snapshot: DpSnapshot }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3">
+    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span data-testid="dp-recurrence" className="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 font-mono text-sky-300">{snapshot.recurrence}</span>
         <div className="flex flex-wrap gap-3 text-slate-400">
@@ -217,7 +217,7 @@ export function DpView() {
         onSelectKnapsack={selectKnapsackScenario}
         onSelectLcs={selectLcsScenario}
       />
-      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 space-y-3">
+      <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
             {(['knapsack', 'lcs'] as const).map((id) => (
@@ -239,8 +239,8 @@ export function DpView() {
             </label>
           ) : (
             <>
-              <input type="text" aria-label="String A" value={draftA} onChange={(e) => setDraftA(e.target.value)} placeholder="String A" className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm font-mono text-slate-100" />
-              <input type="text" aria-label="String B" value={draftB} onChange={(e) => setDraftB(e.target.value)} placeholder="String B" className="w-36 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm font-mono text-slate-100" />
+              <input type="text" aria-label="String A" value={draftA} onChange={(e) => setDraftA(e.target.value)} placeholder="String A" className="min-w-24 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm font-mono text-slate-100 sm:w-36 sm:flex-none" />
+              <input type="text" aria-label="String B" value={draftB} onChange={(e) => setDraftB(e.target.value)} placeholder="String B" className="min-w-24 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm font-mono text-slate-100 sm:w-36 sm:flex-none" />
             </>
           )}
           <button type="submit" className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700">Apply</button>

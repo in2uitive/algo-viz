@@ -21,7 +21,7 @@ function RingSvg({ state }: { state: ConsistentHashSnapshot }) {
   const kPt = kObj ? polar(kObj.angle, 84) : null;
   const nPt = nObj ? polar(nObj.angle, 104) : null;
   return (
-    <svg data-testid="hash-ring-svg" viewBox="0 0 300 300" className="mx-auto h-64 w-64 select-none">
+    <svg data-testid="hash-ring-svg" viewBox="0 0 300 300" className="mx-auto h-56 w-56 max-w-full select-none sm:h-64 sm:w-64">
       <circle cx={150} cy={150} r={104} fill="none" stroke="#334155" strokeWidth="2.5" />
       {[0, 90, 180, 270].map((deg) => { const pt = polar(deg, 126); return <text key={deg} x={pt.x} y={pt.y + 3} textAnchor="middle" className="fill-slate-500 text-[9px] font-mono">{deg}°</text>; })}
       {kPt && nPt && <line x1={kPt.x} y1={kPt.y} x2={nPt.x} y2={nPt.y} stroke="#fbbf24" strokeWidth="2" strokeDasharray="4 3" />}
@@ -73,10 +73,10 @@ function RingControls(p: RingControlsProps) {
             {[1, 2, 3].map((v) => <option key={v} value={v}>{v} / server</option>)}
           </select>
         </label>
-        <input aria-label="New server name" value={p.serverInput} onChange={(e) => p.onServerInput(e.target.value)} placeholder={`e.g. cache-d (max ${MAX_SERVERS})`} className="w-36 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100" />
-        <button type="button" onClick={p.onAddServer} className="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500">Add Server</button>
-        <input aria-label="Lookup key" value={p.keyInput} onChange={(e) => p.onKeyInput(e.target.value)} placeholder="e.g. session:99" className="w-36 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100" />
-        <button type="button" onClick={p.onLookup} className="rounded-md border border-amber-500/40 bg-amber-950/40 px-2.5 py-1 font-medium text-amber-200 hover:bg-amber-900/50">Lookup Key</button>
+        <input aria-label="New server name" value={p.serverInput} onChange={(e) => p.onServerInput(e.target.value)} placeholder={`e.g. cache-d (max ${MAX_SERVERS})`} className="min-w-28 flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 sm:w-36 sm:flex-none sm:py-1" />
+        <button type="button" onClick={p.onAddServer} className="rounded-md bg-indigo-600 px-2.5 py-1.5 font-medium text-white hover:bg-indigo-500 sm:py-1">Add Server</button>
+        <input aria-label="Lookup key" value={p.keyInput} onChange={(e) => p.onKeyInput(e.target.value)} placeholder="e.g. session:99" className="min-w-28 flex-1 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 sm:w-36 sm:flex-none sm:py-1" />
+        <button type="button" onClick={p.onLookup} className="rounded-md border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 font-medium text-amber-200 hover:bg-amber-900/50 sm:py-1">Lookup Key</button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-slate-400">Servers ({p.servers.length}/{MAX_SERVERS}):</span>
@@ -128,7 +128,7 @@ export function ConsistentHashingView() {
   return (
     <div className="space-y-4">
       <ProblemBanner testId="consistent-hash-banner" title="Consistent Hashing Ring" realWorldUses="Amazon DynamoDB, Apache Cassandra, Redis Cluster, CDN edge routing" goal="Distribute keys across a 0°–359° ring so adding or removing a server only remaps ~1/N keys instead of rehashing the entire cluster." whenToUse="Use for distributed caches, sharded databases, and sticky load balancers where servers scale up/down dynamically and cache invalidation storms must be minimized." howToRead="Squares = server virtual nodes (1–3 per server), dots = hashed keys routed clockwise (↻ = wrapped past 359° → 0°), emerald = migrated keys, amber = active lookup." scenarios={CONSISTENT_HASH_SCENARIOS} activeScenarioId={scenarioId} onSelectScenario={selectScenario} />
-      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <RingControls vnodes={vnodes} servers={servers} serverInput={serverInput} keyInput={keyInput} statusMessage={step.state.statusMessage} onVnodes={(v) => { setVnodes(v); runTrace(generateRingInitTrace(servers, keys, v)); }} onServerInput={setServerInput} onKeyInput={setKeyInput} onAddServer={handleAddServer} onRemoveServer={(name) => { const next = generateRemoveServerTrace(servers, keys, vnodes, name); setServers(next.steps[next.steps.length - 1].state.servers); runTrace(next); }} onLookup={handleLookup} />
         <div className="grid items-center gap-4 md:grid-cols-[270px_1fr]"><RingSvg state={step.state} /><RoutingTable state={step.state} /></div>
       </section>
