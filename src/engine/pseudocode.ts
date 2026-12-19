@@ -6,6 +6,7 @@ import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
 import type { LruSnapshot } from './lruCache';
 import type { RateLimiterMode, RateLimiterSnapshot } from './rateLimiter';
+import type { ResidualNormSnapshot } from './residualNorm';
 import type { SelfAttentionSnapshot } from './selfAttention';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
 
@@ -312,5 +313,21 @@ export const FFN_CODE: CodeTemplate = {
 };
 
 export function activeFfnLine(state: FfnSnapshot): string | null {
+  return state.phase;
+}
+
+export const RESIDUAL_NORM_CODE: CodeTemplate = {
+  title: 'def pre_norm_block(x, sublayer, use_skip=True):',
+  useCase: 'Stabilize deep Transformers (GPT-2/3/Llama Pre-Norm) & prevent vanishing gradients',
+  lines: [
+    { id: 'norm', text: 'x_norm = (x - x.mean()) / sqrt(x.var() + 1e-5)', blankHint: 'Normalize each token vector to mean 0, std 1' },
+    { id: 'sublayer', text: 'delta = sublayer(x_norm)  # Attn or FFN' },
+    { id: 'add', text: 'return (x + delta) if use_skip else delta', blankHint: 'Add original x back as a residual skip highway' },
+    { id: 'gradients', text: '# d(x + delta)/dx = 1 + d(delta)/dx  (gradient highway)', blankHint: 'The +1 term prevents gradients from vanishing across layers' },
+  ],
+};
+
+export function activeResidualNormLine(state: ResidualNormSnapshot): string | null {
+  if (state.phase === 'input') return null;
   return state.phase;
 }
