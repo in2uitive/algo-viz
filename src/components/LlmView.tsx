@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FfnView } from './FfnView';
 import { ResidualNormView } from './ResidualNormView';
 import { SelfAttentionView } from './SelfAttentionView';
+import { SoftmaxSamplingView } from './SoftmaxSamplingView';
 
 type LlmModule = 'self-attention' | 'ffn' | 'residual-norm' | 'softmax-sampling';
 
@@ -9,7 +10,7 @@ const MODULES: readonly { id: LlmModule; label: string; enabled: boolean }[] = [
   { id: 'self-attention', label: 'Self-Attention', enabled: true },
   { id: 'ffn', label: 'FFN / MLP', enabled: true },
   { id: 'residual-norm', label: 'Residual & LayerNorm', enabled: true },
-  { id: 'softmax-sampling', label: 'Output Softmax (Soon)', enabled: false },
+  { id: 'softmax-sampling', label: 'Output Softmax', enabled: true },
 ];
 
 export function LlmView() {
@@ -26,6 +27,7 @@ export function LlmView() {
       {active === 'self-attention' && <SelfAttentionView />}
       {active === 'ffn' && <FfnView />}
       {active === 'residual-norm' && <ResidualNormView />}
+      {active === 'softmax-sampling' && <SoftmaxSamplingView />}
     </div>
   );
 }

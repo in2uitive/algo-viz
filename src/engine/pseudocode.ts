@@ -8,6 +8,7 @@ import type { LruSnapshot } from './lruCache';
 import type { RateLimiterMode, RateLimiterSnapshot } from './rateLimiter';
 import type { ResidualNormSnapshot } from './residualNorm';
 import type { SelfAttentionSnapshot } from './selfAttention';
+import type { SoftmaxSnapshot } from './softmaxSampling';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
 
 export interface CodeLine {
@@ -329,5 +330,22 @@ export const RESIDUAL_NORM_CODE: CodeTemplate = {
 
 export function activeResidualNormLine(state: ResidualNormSnapshot): string | null {
   if (state.phase === 'input') return null;
+  return state.phase;
+}
+
+export const SOFTMAX_CODE: CodeTemplate = {
+  title: 'def sample_next_token(logits, T=1.0, top_k=5, top_p=0.9):',
+  useCase: 'Final LM head converting hidden states into the next generated token',
+  lines: [
+    { id: 'temp', text: 'scaled = (logits - logits.max()) / max(T, 0.1)', blankHint: 'Subtract max for stability and divide by temperature' },
+    { id: 'topk', text: 'logits = keep_top_k(scaled, k=top_k)  # mask rest -inf', blankHint: 'Zero out tail tokens outside top-k' },
+    { id: 'topp', text: 'logits = keep_top_p(logits, p=top_p)  # nucleus set', blankHint: 'Keep smallest token set covering cumulative prob p' },
+    { id: 'softmax', text: 'probs = torch.softmax(logits, dim=-1)', blankHint: 'Normalize remaining logits into probabilities summing to 1' },
+    { id: 'sample', text: 'return torch.multinomial(probs, num_samples=1)', blankHint: 'Draw next token according to final probability distribution' },
+  ],
+};
+
+export function activeSoftmaxLine(state: SoftmaxSnapshot): string | null {
+  if (state.phase === 'logits') return null;
   return state.phase;
 }
