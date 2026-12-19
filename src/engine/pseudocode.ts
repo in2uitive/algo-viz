@@ -5,6 +5,7 @@ import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
 import type { LruSnapshot } from './lruCache';
 import type { RateLimiterMode, RateLimiterSnapshot } from './rateLimiter';
+import type { SelfAttentionSnapshot } from './selfAttention';
 import type { SortingAlgorithm, SortingSnapshot } from './sorting';
 
 export interface CodeLine {
@@ -280,4 +281,20 @@ export function activeRateLimiterLine(state: RateLimiterSnapshot): string | null
   if (state.phase === 'allow') return 'allow';
   if (state.phase === 'throttle') return 'throttle';
   return state.mode === 'token-bucket' ? 'refill' : 'prune';
+}
+
+export const SELF_ATTENTION_CODE: CodeTemplate = {
+  title: 'def self_attention(X, Wq, Wk, Wv, causal=True):',
+  useCase: 'GPT/Llama contextual token mixing inside every Transformer layer',
+  lines: [
+    { id: 'qkv', text: 'Q, K, V = X @ Wq, X @ Wk, X @ Wv', blankHint: 'Project token embeddings into Query, Key, Value' },
+    { id: 'scores', text: 'scores = (Q @ K.T) / math.sqrt(K.shape[-1])', blankHint: 'Scale dot-products by 1 / sqrt(d_k)' },
+    { id: 'mask', text: 'if causal: scores = scores.masked_fill(triu_mask, -inf)', blankHint: 'Block future tokens (j > i) before softmax' },
+    { id: 'softmax', text: 'weights = softmax(scores, dim=-1)  # rows sum to 1', blankHint: 'Convert attention scores into probability weights' },
+    { id: 'output', text: 'return weights @ V  # weighted context vectors', blankHint: 'Mix Value vectors using attention weights' },
+  ],
+};
+
+export function activeSelfAttentionLine(state: SelfAttentionSnapshot): string | null {
+  return state.phase;
 }

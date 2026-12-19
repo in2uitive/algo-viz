@@ -3,15 +3,17 @@ import { DpView } from './components/DpView';
 import { GraphView } from './components/GraphView';
 import { HashingView } from './components/HashingView';
 import { HeapView } from './components/HeapView';
+import { LlmView } from './components/LlmView';
 import { SortingView } from './components/SortingView';
 import { SystemDesignView } from './components/SystemDesignView';
 
-type Track = 'algorithms' | 'system-design';
+type Track = 'algorithms' | 'system-design' | 'llm';
 type AlgoModule = 'sorting' | 'hashing' | 'dp' | 'heap' | 'graph';
 
 const TRACKS: readonly { id: Track; label: string }[] = [
   { id: 'algorithms', label: 'Algorithms' },
   { id: 'system-design', label: 'System Design' },
+  { id: 'llm', label: 'LLM' },
 ];
 
 const ALGO_TABS: readonly { id: AlgoModule; label: string }[] = [
@@ -80,8 +82,10 @@ export function App() {
             {activeAlgo === 'heap' && <HeapView />}
             {activeAlgo === 'graph' && <GraphView />}
           </div>
-        ) : (
+        ) : activeTrack === 'system-design' ? (
           <SystemDesignView />
+        ) : (
+          <LlmView />
         )}
       </main>
     </div>
