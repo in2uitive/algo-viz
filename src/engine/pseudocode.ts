@@ -1,5 +1,6 @@
 import type { ConsistentHashSnapshot } from './consistentHashing';
 import type { DpProblem, DpSnapshot } from './dp';
+import type { FfnSnapshot } from './ffn';
 import type { GraphAlgorithm, GraphSnapshot } from './graph';
 import type { HashMode, HashSnapshot } from './hashing';
 import type { HeapOpKind, HeapSnapshot } from './heap';
@@ -296,5 +297,20 @@ export const SELF_ATTENTION_CODE: CodeTemplate = {
 };
 
 export function activeSelfAttentionLine(state: SelfAttentionSnapshot): string | null {
+  return state.phase;
+}
+
+export const FFN_CODE: CodeTemplate = {
+  title: 'def feed_forward(x, W1, b1, W2, b2, act="gelu"):',
+  useCase: 'Per-token non-linear feature mixing & knowledge recall in Transformers',
+  lines: [
+    { id: 'input', text: 'x = layer_norm(token_vec)  # shape (d,)' },
+    { id: 'expand', text: 'h = x @ W1.T + b1  # expand d -> 4d', blankHint: 'Project token vector up to 4x hidden dimension' },
+    { id: 'activate', text: 'h = F.gelu(h) if act == "gelu" else F.relu(h)', blankHint: 'Apply non-linear gate to suppress irrelevant features' },
+    { id: 'project', text: 'return h @ W2.T + b2  # project back 4d -> d', blankHint: 'Compress hidden activations back to model width d' },
+  ],
+};
+
+export function activeFfnLine(state: FfnSnapshot): string | null {
   return state.phase;
 }
