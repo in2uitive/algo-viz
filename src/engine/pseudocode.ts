@@ -349,3 +349,15 @@ export function activeSoftmaxLine(state: SoftmaxSnapshot): string | null {
   if (state.phase === 'logits') return null;
   return state.phase;
 }
+
+export const TRANSFORMER_BLOCK_CODE: CodeTemplate = {
+  title: 'class DecoderOnlyLLM(nn.Module):',
+  useCase: 'Complete GPT/Llama forward pass wiring all sub-modules together',
+  lines: [
+    { id: 'embed', text: 'x = tok_emb(ids) + pos_enc(positions)', blankHint: 'Turn token IDs into vectors with position info' },
+    { id: 'loop', text: 'for block in self.blocks:  # repeat N layers', blankHint: 'Stack identical Pre-Norm blocks' },
+    { id: 'attn', text: '    x = x + block.attn(norm(x), kv_cache)', blankHint: 'Residual Self-Attention with KV cache reuse' },
+    { id: 'ffn', text: '    x = x + block.ffn(norm(x))  # d -> 4d -> d', blankHint: 'Residual Feed-Forward MLP per token' },
+    { id: 'out', text: 'return sample(lm_head(norm(x)), T, top_k, top_p)', blankHint: 'Project final hidden state to next-token probs' },
+  ],
+};
