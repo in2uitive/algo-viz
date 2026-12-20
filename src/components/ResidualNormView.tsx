@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { activeResidualNormLine, RESIDUAL_NORM_CODE } from '../engine/pseudocode';
 import { generateResidualNormTrace, RESIDUAL_SCENARIOS, type ResidualNormSnapshot } from '../engine/residualNorm';
@@ -5,39 +6,46 @@ import { DEFAULT_SPEED_MS, clampStepIndex } from '../engine/trace';
 import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 import { ProblemBanner } from './ProblemBanner';
+import type { LlmTargetTab } from './TransformerBlockView';
 
-function VecCard({ label, values, accent, visible, active, dim }: {
+function VecCard({ label, values, accent, visible, active, dim, footer }: {
   label: string;
   values: readonly number[];
   accent: string;
   visible: boolean;
   active?: boolean;
   dim?: boolean;
+  footer?: ReactNode;
 }) {
   return (
-    <div className={`min-w-0 rounded-lg border p-2 space-y-1 font-mono text-[10px] transition-all duration-300 ${
+    <div className={`min-w-0 flex flex-col justify-between rounded-lg border p-2 space-y-1 font-mono text-[10px] transition-all duration-300 ${
       active
         ? 'border-amber-400 bg-amber-950/25 ring-1 ring-amber-400/50'
         : dim
           ? 'border-slate-800/80 bg-slate-950/40 opacity-55'
           : 'border-slate-800 bg-slate-950/75'
     }`}>
-      <div className={`truncate font-sans text-[11px] font-semibold ${accent}`}>{label}</div>
-      <div className="space-y-0.5">
-        {values.map((v, i) => (
-          <div key={i} className={`flex items-center justify-between rounded px-1.5 py-0.5 tabular-nums ${
-            visible ? 'bg-slate-900/90 text-slate-100' : 'bg-slate-900/40 text-slate-600'
-          }`}>
-            <span className="text-[9px] text-slate-500">d{i}</span>
-            <span>{visible ? v.toFixed(2) : '—'}</span>
-          </div>
-        ))}
+      <div className="space-y-1">
+        <div className={`truncate font-sans text-[11px] font-semibold ${accent}`}>{label}</div>
+        <div className="space-y-0.5">
+          {values.map((v, i) => (
+            <div key={i} className={`flex items-center justify-between rounded px-1.5 py-0.5 tabular-nums ${
+              visible ? 'bg-slate-900/90 text-slate-100' : 'bg-slate-900/40 text-slate-600'
+            }`}>
+              <span className="text-[9px] text-slate-500">d{i}</span>
+              <span>{visible ? v.toFixed(2) : '—'}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="pt-0.5 min-h-[20px] flex items-center gap-1 text-[9px] text-slate-500">
+        {footer}
       </div>
     </div>
   );
 }
 
-function FlowDiagram({ state, stepIndex }: { state: ResidualNormSnapshot; stepIndex: number }) {
+function FlowDiagram({ state, stepIndex, onNavigate }: { state: ResidualNormSnapshot; stepIndex: number; onNavigate?: (tab: LlmTargetTab) => void }) {
   const showNorm = stepIndex >= 3;
   const showSub = stepIndex >= 4;
   const showOut = stepIndex >= 5;
@@ -59,19 +67,41 @@ function FlowDiagram({ state, stepIndex }: { state: ResidualNormSnapshot; stepIn
       </div>
 
       {/* Main horizontal pipeline */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:items-center">
-        <VecCard label="Input x" values={state.input} accent="text-indigo-300" visible active={state.phase === 'input'} />
-        <div className="hidden text-center font-mono text-xs text-slate-500 sm:block">→</div>
-        <VecCard label="LayerNorm(x)" values={state.normalized} accent="text-sky-300" visible={showNorm} active={state.phase === 'norm'} />
-        <div className="hidden text-center font-mono text-xs text-slate-500 sm:block">→</div>
-        <VecCard label="Sublayer delta" values={state.sublayer} accent="text-violet-300" visible={showSub} active={state.phase === 'sublayer'} />
-        <div className="hidden text-center font-mono text-xs text-slate-500 sm:block">{skipOn ? 'x+' : '→'}</div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:items-stretch">
+        <VecCard label="Input x" values={state.input} accent="text-indigo-300" visible active={state.phase === 'input'} footer={<span>raw residual stream</span>} />
+        <div className="hidden self-center text-center font-mono text-xs text-slate-500 sm:block">→</div>
+        <VecCard label="LayerNorm(x)" values={state.normalized} accent="text-sky-300" visible={showNorm} active={state.phase === 'norm'} footer={<span>μ=0, σ=1</span>} />
+        <div className="hidden self-center text-center font-mono text-xs text-slate-500 sm:block">→</div>
+        <VecCard
+          label="Sublayer delta"
+          values={state.sublayer}
+          accent="text-violet-300"
+          visible={showSub}
+          active={state.phase === 'sublayer'}
+          footer={
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-violet-300/80">f(x_norm)</span>
+              {onNavigate && (
+                <>
+                  <button type="button" onClick={() => onNavigate('self-attention')} className="rounded border border-violet-500/40 bg-violet-950/50 px-1 py-0.5 text-[9px] text-violet-200 hover:border-violet-400 hover:text-white transition">
+                    Attn ↗
+                  </button>
+                  <button type="button" onClick={() => onNavigate('ffn')} className="rounded border border-violet-500/40 bg-violet-950/50 px-1 py-0.5 text-[9px] text-violet-200 hover:border-violet-400 hover:text-white transition">
+                    FFN ↗
+                  </button>
+                </>
+              )}
+            </div>
+          }
+        />
+        <div className="hidden self-center text-center font-mono text-xs text-slate-500 sm:block">{skipOn ? 'x+' : '→'}</div>
         <VecCard
           label={skipOn ? 'Output (x + delta)' : 'Output (delta)'}
           values={state.output}
           accent="text-emerald-300"
           visible={showOut}
           active={state.phase === 'add'}
+          footer={<span>{skipOn ? 'next layer input' : 'skip dropped'}</span>}
         />
       </div>
     </div>
@@ -206,7 +236,7 @@ function GradBars({ state }: { state: ResidualNormSnapshot }) {
   );
 }
 
-export function ResidualNormView() {
+export function ResidualNormView({ onNavigate }: { onNavigate?: (tab: LlmTargetTab) => void } = {}) {
   const [scenarioId, setScenarioId] = useState(RESIDUAL_SCENARIOS[0].id);
   const [useResidual, setUseResidual] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -243,7 +273,7 @@ export function ResidualNormView() {
             μ = {st.mean.toFixed(2)} · σ = {st.std.toFixed(2)}
           </span>
         </div>
-        <FlowDiagram state={st} stepIndex={safeIdx} />
+        <FlowDiagram state={st} stepIndex={safeIdx} onNavigate={onNavigate} />
         <NormScalePanel state={st} stepIndex={safeIdx} />
         <GradBars state={st} />
       </section>

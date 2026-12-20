@@ -99,7 +99,7 @@ export function LlmView() {
             {active === 'self-attention' && <SelfAttentionView />}
             {active === 'kv-cache' && <KvCacheView />}
             {active === 'ffn' && <FfnView />}
-            {active === 'residual-norm' && <ResidualNormView />}
+            {active === 'residual-norm' && <ResidualNormView onNavigate={setActive} />}
             {active === 'softmax-sampling' && <SoftmaxSamplingView />}
           </div>
           <LayerMinimap active={active} onNavigate={setActive} />
