@@ -169,6 +169,8 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
   let cachedOps = prompt.length;
   let uncachedOps = prompt.length;
   let seen = [...prompt];
+  let prevWeights: number[] = [];
+  let prevOutput: number[] | null = null;
   const steps: TraceStep<KvCacheSnapshot>[] = [
     makeStep(0, `Prefill: computed K, V for ${prompt.length} prompt token(s) in parallel.`, {
       phase: 'prefill',
@@ -218,8 +220,8 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
         activeQ: allQ[pos],
         activeK: allK[pos],
         activeV: allV[pos],
-        attnWeights: [],
-        outputVec: null,
+        attnWeights: prevWeights,
+        outputVec: prevOutput,
         workHistory: buildHistory(dIdx + 1),
         stepOps: 1,
         cachedOps,
@@ -271,6 +273,8 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
       }));
     }
     seen = nextSeen;
+    prevWeights = attnWeights;
+    prevOutput = outputVec;
   });
 
   return {

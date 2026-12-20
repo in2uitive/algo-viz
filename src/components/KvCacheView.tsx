@@ -196,6 +196,7 @@ function CacheMatrix({
 function AttentionReadPanel({ state }: { state: KvCacheSnapshot }) {
   const totalSlots = Math.max(state.totalPlannedTokens, state.cachedTokens.length);
   const isReading = state.attnWeights.length > 0 && state.outputVec !== null;
+  const isStale = isReading && state.phase === 'lookup';
   const cachedUsed = isReading ? Math.max(0, state.attnWeights.length - 1) : 0;
 
   return (
@@ -205,21 +206,25 @@ function AttentionReadPanel({ state }: { state: KvCacheSnapshot }) {
           How Cached K &amp; V Are Used: <span className="font-mono font-normal text-slate-300">out_new = softmax(q_new · Kᵀ / √{KV_DIM}) · V</span>
         </span>
         <span className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
-          isReading
-            ? 'border-indigo-400/50 bg-indigo-950/60 text-indigo-200'
-            : 'border-slate-700 bg-slate-900/70 text-slate-400'
+          isStale
+            ? 'border-slate-700 bg-slate-900/70 text-slate-300'
+            : isReading
+              ? 'border-indigo-400/50 bg-indigo-950/60 text-indigo-200'
+              : 'border-slate-700 bg-slate-900/70 text-slate-400'
         }`}>
-          {isReading
-            ? state.useCache
-              ? `Reads ${cachedUsed} cached + 1 new slot`
-              : `Reads ${state.attnWeights.length} recomputed slots`
-            : state.phase === 'lookup'
-              ? 'Waiting to append k_new, v_new'
-              : 'Waiting for decode step'}
+          {isStale
+            ? 'Previous step · waiting for k_new, v_new'
+            : isReading
+              ? state.useCache
+                ? `Reads ${cachedUsed} cached + 1 new slot`
+                : `Reads ${state.attnWeights.length} recomputed slots`
+              : state.phase === 'lookup'
+                ? 'Waiting to append k_new, v_new'
+                : 'Waiting for decode step'}
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto transition-opacity duration-300 ${isStale ? 'opacity-60' : 'opacity-100'}`}>
         <div
           className="grid gap-1 font-mono text-[10px]"
           style={{ gridTemplateColumns: `repeat(${Math.max(1, totalSlots)}, minmax(44px, 1fr))` }}
@@ -227,7 +232,7 @@ function AttentionReadPanel({ state }: { state: KvCacheSnapshot }) {
           {Array.from({ length: totalSlots }, (_, i) => {
             const w = isReading && i < state.attnWeights.length ? state.attnWeights[i] : null;
             const tok = state.cachedTokens[i];
-            const isNewSlot = isReading && i === state.attnWeights.length - 1;
+            const isNewSlot = isReading && !isStale && i === state.attnWeights.length - 1;
             const bg = w !== null ? `rgba(99,102,241,${Math.min(0.85, Math.max(0.14, w * 1.9))})` : 'rgba(15,23,42,0.55)';
             return (
               <div
@@ -251,7 +256,7 @@ function AttentionReadPanel({ state }: { state: KvCacheSnapshot }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] font-mono">
+      <div className={`flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] font-mono transition-opacity duration-300 ${isStale ? 'opacity-60' : 'opacity-100'}`}>
         <div className="flex items-center gap-2">
           <span className="text-slate-400">Weighted sum of V[0..{isReading ? state.attnWeights.length - 1 : 't'}] →</span>
           <VecStrip
@@ -261,9 +266,11 @@ function AttentionReadPanel({ state }: { state: KvCacheSnapshot }) {
           />
         </div>
         <span className="text-slate-400">
-          {isReading && state.activeToken
-            ? `→ predicts token after "${state.activeToken}"`
-            : '→ predicts next token'}
+          {isStale
+            ? '→ previous step (updating next)'
+            : isReading && state.activeToken
+              ? `→ predicts token after "${state.activeToken}"`
+              : '→ predicts next token'}
         </span>
       </div>
     </div>
