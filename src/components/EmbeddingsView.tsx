@@ -26,24 +26,28 @@ function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
             </tr>
           </thead>
           <tbody>
-            {state.tokens.map((tok, p) => (
-              <tr key={`${tok}-${p}`}>
-                <th className="truncate rounded bg-slate-800/60 px-2 py-1.5 text-left text-amber-200 whitespace-nowrap">{p}: {tok}</th>
-                {Array.from({ length: state.dim }, (_, d) => {
-                  const val = mat[p]?.[d] ?? 0;
-                  const bg = state.phase === 'tokenize'
-                    ? 'rgba(30,41,59,0.5)'
-                    : val >= 0
-                      ? `rgba(16,185,129,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`
-                      : `rgba(244,63,94,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`;
-                  return (
-                    <td key={d} style={{ backgroundColor: bg }} className="h-8 rounded px-2 py-1.5 tabular-nums text-slate-100">
-                      {state.phase === 'tokenize' ? '—' : val.toFixed(2)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {state.tokens.map((tok, p) => {
+              const hidden = state.phase === 'tokenize' || (state.activeRow !== null && p > state.activeRow);
+              const isAct = state.activeRow === p;
+              return (
+                <tr key={`${tok}-${p}`}>
+                  <th className={`truncate rounded px-2 py-1.5 text-left whitespace-nowrap ${isAct ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-amber-200'}`}>{p}: {tok}</th>
+                  {Array.from({ length: state.dim }, (_, d) => {
+                    const val = mat[p]?.[d] ?? 0;
+                    const bg = hidden
+                      ? 'rgba(30,41,59,0.5)'
+                      : val >= 0
+                        ? `rgba(16,185,129,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`
+                        : `rgba(244,63,94,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`;
+                    return (
+                      <td key={d} style={{ backgroundColor: bg }} className={`h-8 rounded px-2 py-1.5 tabular-nums text-slate-100 ${isAct ? 'ring-1 ring-amber-400/40' : ''}`}>
+                        {hidden ? '—' : val.toFixed(2)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -54,11 +58,10 @@ function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
 export function EmbeddingsView() {
   const [scenarioId, setScenarioId] = useState(EMBED_SCENARIOS[0].id);
   const [text, setText] = useState(EMBED_SCENARIOS[0].text);
-  const [stepIndex, setStepIndex] = useState(3);
+  const trace = useMemo(() => generateEmbeddingsTrace(text), [text]);
+  const [stepIndex, setStepIndex] = useState(trace.steps.length - 1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
-
-  const trace = useMemo(() => generateEmbeddingsTrace(text), [text]);
   const safeIdx = clampStepIndex(stepIndex, trace.steps.length);
   const step = trace.steps[safeIdx];
 
@@ -75,7 +78,7 @@ export function EmbeddingsView() {
         activeScenarioId={scenarioId}
         onSelectScenario={(id) => {
           const sc = EMBED_SCENARIOS.find((s) => s.id === id);
-          if (sc) { setScenarioId(sc.id); setText(sc.text); setStepIndex(3); setIsPlaying(false); }
+          if (sc) { setScenarioId(sc.id); setText(sc.text); setStepIndex(generateEmbeddingsTrace(sc.text).steps.length - 1); setIsPlaying(false); }
         }}
       />
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">

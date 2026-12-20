@@ -22,6 +22,7 @@ export interface FfnSnapshot {
   readonly hiddenAct: readonly number[];
   readonly output: readonly number[];
   readonly suppressedCount: number;
+  readonly activeNeuron: number | null;
 }
 
 export const FFN_SCENARIOS: readonly FfnScenario[] = [
@@ -82,6 +83,7 @@ function makeStep(index: number, description: string, state: FfnSnapshot): Trace
       hiddenAct: [...state.hiddenAct],
       output: [...state.output],
       suppressedCount: state.suppressedCount,
+      activeNeuron: state.activeNeuron,
     },
   };
 }
@@ -91,22 +93,30 @@ export function generateFfnTrace(scenario: FfnScenario, activation: FfnActivatio
   const actFn = activation === 'relu' ? relu : gelu;
   const hiddenAct = hiddenPre.map(actFn);
   const output = matVec(scenario.w2, hiddenAct, scenario.b2);
-  const suppressedCount = activation === 'relu'
-    ? hiddenPre.filter((v) => v <= 0).length
-    : hiddenPre.filter((v, i) => v < 0 && Math.abs(hiddenAct[i]) < Math.abs(v) * 0.5).length;
+  const isSuppressed = (v: number, a: number) =>
+    activation === 'relu' ? v <= 0 : v < 0 && Math.abs(a) < Math.abs(v) * 0.5;
+  const suppressedCount = hiddenPre.filter((v, i) => isSuppressed(v, hiddenAct[i])).length;
 
   const zeroHidden = hiddenPre.map(() => 0);
   const zeroOut = output.map(() => 0);
   const actLabel = activation === 'relu' ? 'ReLU' : 'GELU';
-  const note = activation === 'relu'
-    ? `Applied ReLU: ${suppressedCount}/${hiddenPre.length} negative neurons zeroed out.`
-    : `Applied GELU: smooth gating dampened ${suppressedCount}/${hiddenPre.length} negative neurons while keeping small curvature.`;
-
   const steps: TraceStep<FfnSnapshot>[] = [
-    makeStep(0, `Input token vector x (dim d = ${scenario.x.length}).`, { activation, phase: 'input', input: scenario.x, hiddenPre: zeroHidden, hiddenAct: zeroHidden, output: zeroOut, suppressedCount: 0 }),
-    makeStep(1, `Expand via W1 @ x + b1 from d=${scenario.x.length} → 4d=${hiddenPre.length} neurons.`, { activation, phase: 'expand', input: scenario.x, hiddenPre, hiddenAct: zeroHidden, output: zeroOut, suppressedCount: 0 }),
-    makeStep(2, note, { activation, phase: 'activate', input: scenario.x, hiddenPre, hiddenAct, output: zeroOut, suppressedCount }),
-    makeStep(3, `Project back via W2 @ h + b2 from 4d=${hiddenPre.length} → d=${output.length}.`, { activation, phase: 'project', input: scenario.x, hiddenPre, hiddenAct, output, suppressedCount }),
+    makeStep(0, `Input token vector x (dim d = ${scenario.x.length}).`, { activation, phase: 'input', input: scenario.x, hiddenPre: zeroHidden, hiddenAct: zeroHidden, output: zeroOut, suppressedCount: 0, activeNeuron: null }),
   ];
+
+  hiddenPre.forEach((val, h) => {
+    const partial = hiddenPre.map((v, i) => (i <= h ? v : 0));
+    steps.push(makeStep(steps.length, `Expand h${h} = dot(W1[${h}], x) + b1[${h}] = ${val.toFixed(2)}.`, { activation, phase: 'expand', input: scenario.x, hiddenPre: partial, hiddenAct: zeroHidden, output: zeroOut, suppressedCount: 0, activeNeuron: h }));
+  });
+  hiddenAct.forEach((val, h) => {
+    const partial = hiddenAct.map((v, i) => (i <= h ? v : hiddenPre[i]));
+    const countSoFar = hiddenPre.slice(0, h + 1).filter((v, i) => isSuppressed(v, hiddenAct[i])).length;
+    steps.push(makeStep(steps.length, `${actLabel}(h${h}=${hiddenPre[h].toFixed(2)}) → ${val.toFixed(2)}${isSuppressed(hiddenPre[h], val) ? (activation === 'relu' ? ' (zeroed)' : ' (dampened)') : ''}.`, { activation, phase: 'activate', input: scenario.x, hiddenPre, hiddenAct: partial, output: zeroOut, suppressedCount: countSoFar, activeNeuron: h }));
+  });
+  output.forEach((val, o) => {
+    const partial = output.map((v, i) => (i <= o ? v : 0));
+    steps.push(makeStep(steps.length, `Project y[${o}] = dot(W2[${o}], h) + b2[${o}] = ${val.toFixed(2)}.`, { activation, phase: 'project', input: scenario.x, hiddenPre, hiddenAct, output: partial, suppressedCount, activeNeuron: null }));
+  });
+
   return { algorithm: `FFN / MLP (${actLabel})`, complexity: { time: 'O(d²)', space: 'O(4d)' }, steps };
 }

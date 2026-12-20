@@ -35,15 +35,14 @@ export function SoftmaxSamplingView() {
   const [topK, setTopK] = useState(5);
   const [topP, setTopP] = useState(0.9);
   const [roll, setRoll] = useState(0.25);
-  const [stepIndex, setStepIndex] = useState(5);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
-
   const scenario = SOFTMAX_SCENARIOS.find((s) => s.id === scenarioId) ?? SOFTMAX_SCENARIOS[0];
   const trace = useMemo(
     () => generateSoftmaxSamplingTrace(scenario, temperature, topK, topP, roll),
     [scenario, temperature, topK, topP, roll],
   );
+  const [stepIndex, setStepIndex] = useState(trace.steps.length - 1);
   const safeIdx = clampStepIndex(stepIndex, trace.steps.length);
   const step = trace.steps[safeIdx];
 
@@ -58,7 +57,10 @@ export function SoftmaxSamplingView() {
         howToRead="Indigo bars = eligible tokens after filtering, dimmed gray = masked out, amber = sampled next token. Parentheses show raw unscaled logit."
         scenarios={SOFTMAX_SCENARIOS}
         activeScenarioId={scenarioId}
-        onSelectScenario={(id) => { setScenarioId(id); setIsPlaying(false); setStepIndex(5); }}
+        onSelectScenario={(id) => {
+          const nextSc = SOFTMAX_SCENARIOS.find((s) => s.id === id) ?? SOFTMAX_SCENARIOS[0];
+          setScenarioId(nextSc.id); setIsPlaying(false); setStepIndex(generateSoftmaxSamplingTrace(nextSc, temperature, topK, topP, roll).steps.length - 1);
+        }}
       />
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -79,7 +81,7 @@ export function SoftmaxSamplingView() {
             </label>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => { setRoll(Math.random()); setStepIndex(5); setIsPlaying(false); }} className="rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-500">
+            <button type="button" onClick={() => { setRoll(Math.random()); setStepIndex(trace.steps.length - 1); setIsPlaying(false); }} className="rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-500">
               Sample Next Token
             </button>
             {step.state.sampledToken && (

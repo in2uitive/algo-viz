@@ -83,13 +83,18 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
     const stepOps = useCache ? 1 : nextLen;
     const savedPercent = uncachedOps > 0 ? Math.round(((uncachedOps - cachedOps) / uncachedOps) * 100) : 0;
     const nextSeen = [...seen, tok];
-    const phase: KvPhase = useCache ? 'append' : 'compute';
-    const desc = useCache
-      ? `Decode "${tok}": reused ${seen.length} cached K/V slot(s) + computed only 1 new token (total ${cachedOps} vs ${uncachedOps} uncached, ${savedPercent}% saved).`
-      : `Decode "${tok}" (no cache): recomputed K/V for ALL ${nextLen} tokens from scratch (total ${uncachedOps} projections).`;
-    steps.push(makeStep(steps.length, desc, {
-      phase, useCache, cachedTokens: nextSeen, activeToken: tok, stepOps, cachedOps, uncachedOps, savedPercent,
-    }));
+    if (useCache) {
+      steps.push(makeStep(steps.length, `1/2 Project new token "${tok}" → k_new, v_new (1 projection, ignoring ${seen.length} cached tokens).`, {
+        phase: 'lookup', useCache, cachedTokens: seen, activeToken: tok, stepOps: 1, cachedOps, uncachedOps, savedPercent,
+      }));
+      steps.push(makeStep(steps.length, `2/2 Reuse ${seen.length} cached K/V slot(s) + append "${tok}" (total ${cachedOps} vs ${uncachedOps} uncached, ${savedPercent}% saved).`, {
+        phase: 'append', useCache, cachedTokens: nextSeen, activeToken: tok, stepOps, cachedOps, uncachedOps, savedPercent,
+      }));
+    } else {
+      steps.push(makeStep(steps.length, `Decode "${tok}" (no cache): recomputed K/V for ALL ${nextLen} tokens from scratch (total ${uncachedOps} projections).`, {
+        phase: 'compute', useCache, cachedTokens: nextSeen, activeToken: tok, stepOps, cachedOps, uncachedOps, savedPercent,
+      }));
+    }
     seen = nextSeen;
   });
 

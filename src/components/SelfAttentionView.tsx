@@ -8,11 +8,13 @@ import { ProblemBanner } from './ProblemBanner';
 
 function cellDisplay(state: SelfAttentionSnapshot, i: number, j: number): { text: string; bg: string } {
   if (state.phase === 'qkv') return { text: '—', bg: 'rgba(30,41,59,0.5)' };
+  if (state.phase === 'scores' && state.activeRow !== null && i > state.activeRow) return { text: '—', bg: 'rgba(30,41,59,0.5)' };
   if (state.phase === 'scores' || state.phase === 'mask') {
     const s = state.scores[i][j];
     if (!Number.isFinite(s)) return { text: '-∞', bg: 'rgba(15,23,42,0.9)' };
     return { text: s.toFixed(2), bg: `rgba(56,189,248,${Math.min(0.65, Math.max(0.12, (s + 0.5) / 2.2))})` };
   }
+  if (state.phase === 'softmax' && state.activeRow !== null && i > state.activeRow) return { text: '—', bg: 'rgba(30,41,59,0.5)' };
   const w = state.weights[i][j];
   if (state.causalMask && j > i) return { text: '0.00', bg: 'rgba(15,23,42,0.9)' };
   return { text: w.toFixed(2), bg: `rgba(99,102,241,${Math.min(0.9, Math.max(0.1, w))})` };
@@ -32,12 +34,12 @@ function AttentionHeatmap({ state, queryIdx, onSelectQuery }: { state: SelfAtten
           {state.tokens.map((tok, i) => (
             <tr key={i}>
               <th className="text-left">
-                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-2 py-1.5 text-left transition ${queryIdx === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
+                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-2 py-1.5 text-left transition ${queryIdx === i || state.activeRow === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
               </th>
               {state.tokens.map((_, j) => {
                 const { text, bg } = cellDisplay(state, i, j);
                 return (
-                  <td key={j} style={{ backgroundColor: bg }} className={`h-9 rounded px-2 py-1.5 tabular-nums text-slate-100 transition ${queryIdx === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
+                  <td key={j} style={{ backgroundColor: bg }} className={`h-9 rounded px-2 py-1.5 tabular-nums text-slate-100 transition ${queryIdx === i || state.activeRow === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
                 );
               })}
             </tr>
@@ -63,18 +65,15 @@ function VectorReadout({ state, queryIdx }: { state: SelfAttentionSnapshot; quer
   );
 }
 
-const INITIAL_STEP_INDEX = 3;
-
 export function SelfAttentionView() {
   const [scenarioId, setScenarioId] = useState(ATTENTION_SCENARIOS[0].id);
   const [causalMask, setCausalMask] = useState(true);
   const [queryIdx, setQueryIdx] = useState(ATTENTION_SCENARIOS[0].tokens.length - 1);
-  const [stepIndex, setStepIndex] = useState(INITIAL_STEP_INDEX);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
-
   const scenario = ATTENTION_SCENARIOS.find((s) => s.id === scenarioId) ?? ATTENTION_SCENARIOS[0];
   const trace = useMemo(() => generateSelfAttentionTrace(scenario, causalMask), [scenario, causalMask]);
+  const [stepIndex, setStepIndex] = useState(trace.steps.length - 1);
   const safeIdx = clampStepIndex(stepIndex, trace.steps.length);
   const step = trace.steps[safeIdx];
   const safeQuery = Math.min(queryIdx, scenario.tokens.length - 1);
@@ -90,7 +89,10 @@ export function SelfAttentionView() {
         howToRead="Rows = Query tokens (click to inspect vectors), Columns = Key tokens; brighter indigo = stronger attention weight. -∞ masks future tokens when Causal Mask is ON."
         scenarios={ATTENTION_SCENARIOS}
         activeScenarioId={scenarioId}
-        onSelectScenario={(id) => { setScenarioId(id); setIsPlaying(false); setStepIndex(INITIAL_STEP_INDEX); }}
+        onSelectScenario={(id) => {
+          const nextSc = ATTENTION_SCENARIOS.find((s) => s.id === id) ?? ATTENTION_SCENARIOS[0];
+          setScenarioId(nextSc.id); setIsPlaying(false); setStepIndex(generateSelfAttentionTrace(nextSc, causalMask).steps.length - 1);
+        }}
       />
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

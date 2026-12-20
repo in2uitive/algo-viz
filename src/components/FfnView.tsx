@@ -41,9 +41,10 @@ function HiddenNeurons({ state }: { state: FfnSnapshot }) {
         {vals.map((v, i) => {
           const pct = Math.max(6, Math.round((Math.abs(v) / maxAbs) * 100));
           const isZero = state.phase === 'input' || (showAct && v === 0);
+          const isAct = state.activeNeuron === i;
           const barCls = isZero ? 'bg-slate-700' : v < 0 ? 'bg-rose-400/80' : 'bg-emerald-400';
           return (
-            <div key={i} className="flex flex-col items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/70 p-2 font-mono text-[10px]">
+            <div key={i} className={`flex flex-col items-center gap-1 rounded-lg border p-2 font-mono text-[10px] ${isAct ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/50' : 'border-slate-800 bg-slate-900/70'}`}>
               <div className="flex h-16 w-full items-end justify-center">
                 <div style={{ height: `${pct}%` }} className={`w-4 rounded-t transition-all ${barCls}`} />
               </div>
@@ -60,12 +61,11 @@ function HiddenNeurons({ state }: { state: FfnSnapshot }) {
 export function FfnView() {
   const [scenarioId, setScenarioId] = useState(FFN_SCENARIOS[0].id);
   const [activation, setActivation] = useState<FfnActivation>('gelu');
-  const [stepIndex, setStepIndex] = useState(2);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
-
   const scenario = FFN_SCENARIOS.find((s) => s.id === scenarioId) ?? FFN_SCENARIOS[0];
   const trace = useMemo(() => generateFfnTrace(scenario, activation), [scenario, activation]);
+  const [stepIndex, setStepIndex] = useState(trace.steps.length - 1);
   const safeIdx = clampStepIndex(stepIndex, trace.steps.length);
   const step = trace.steps[safeIdx];
 
@@ -80,7 +80,10 @@ export function FfnView() {
         howToRead="Emerald bars = positive activations, rose bars = negative values, gray bars = zeroed neurons suppressed by ReLU. Toggle ReLU vs GELU to compare hard cutoff vs smooth gating."
         scenarios={FFN_SCENARIOS}
         activeScenarioId={scenarioId}
-        onSelectScenario={(id) => { setScenarioId(id); setIsPlaying(false); setStepIndex(2); }}
+        onSelectScenario={(id) => {
+          const nextSc = FFN_SCENARIOS.find((s) => s.id === id) ?? FFN_SCENARIOS[0];
+          setScenarioId(nextSc.id); setIsPlaying(false); setStepIndex(generateFfnTrace(nextSc, activation).steps.length - 1);
+        }}
       />
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

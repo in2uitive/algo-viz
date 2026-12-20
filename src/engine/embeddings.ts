@@ -20,6 +20,7 @@ export interface EmbeddingsSnapshot {
   readonly emb: readonly (readonly number[])[];
   readonly posEnc: readonly (readonly number[])[];
   readonly combined: readonly (readonly number[])[];
+  readonly activeRow: number | null;
 }
 
 export const EMBED_SCENARIOS: readonly EmbeddingsScenario[] = [
@@ -70,6 +71,7 @@ function makeStep(index: number, description: string, state: EmbeddingsSnapshot)
       emb: cloneMat(state.emb),
       posEnc: cloneMat(state.posEnc),
       combined: cloneMat(state.combined),
+      activeRow: state.activeRow,
     },
   };
 }
@@ -82,7 +84,7 @@ export function generateEmbeddingsTrace(rawText: string): TraceResult<Embeddings
       complexity: { time: 'O(n · d)', space: 'O(n · d)' },
       steps: [
         makeStep(0, 'Input is empty — enter text to tokenize and embed.', {
-          phase: 'tokenize', dim: EMBED_DIM, tokens: [], tokenIds: [], emb: [], posEnc: [], combined: [],
+          phase: 'tokenize', dim: EMBED_DIM, tokens: [], tokenIds: [], emb: [], posEnc: [], combined: [], activeRow: null,
         }),
       ],
     };
@@ -96,14 +98,22 @@ export function generateEmbeddingsTrace(rawText: string): TraceResult<Embeddings
   const zeroMat = tokens.map(() => Array.from({ length: EMBED_DIM }, () => 0));
 
   const base = { dim: EMBED_DIM, tokens, tokenIds };
-  return {
-    algorithm: 'Tokenizer & Embeddings',
-    complexity: { time: 'O(n · d)', space: 'O(n · d)' },
-    steps: [
-      makeStep(0, `Split prompt into ${tokens.length} token(s) and map each to a vocabulary ID (capped at ${MAX_EMBED_TOKENS}).`, { ...base, phase: 'tokenize', emb: zeroMat, posEnc: zeroMat, combined: zeroMat }),
-      makeStep(1, `Look up d=${EMBED_DIM} embedding vector for each token ID in the embedding table.`, { ...base, phase: 'lookup', emb, posEnc: zeroMat, combined: zeroMat }),
-      makeStep(2, 'Compute sinusoidal positional encoding PE(pos, d) using alternating sin/cos waves in [-1, 1].', { ...base, phase: 'position', emb, posEnc, combined: zeroMat }),
-      makeStep(3, 'Add element-wise: x = tok_emb + pos_enc so identical words at different positions stay distinct.', { ...base, phase: 'combine', emb, posEnc, combined }),
-    ],
-  };
+  const steps: TraceStep<EmbeddingsSnapshot>[] = [
+    makeStep(0, `Split prompt into ${tokens.length} token(s) and map each to a vocabulary ID (capped at ${MAX_EMBED_TOKENS}).`, { ...base, phase: 'tokenize', emb: zeroMat, posEnc: zeroMat, combined: zeroMat, activeRow: null }),
+  ];
+
+  tokens.forEach((tok, p) => {
+    const partial = emb.map((row, i) => (i <= p ? row : zeroMat[i]));
+    steps.push(makeStep(steps.length, `Lookup embedding for "${tok}" (#${tokenIds[p]}) → d=${EMBED_DIM} vector.`, { ...base, phase: 'lookup', emb: partial, posEnc: zeroMat, combined: zeroMat, activeRow: p }));
+  });
+  tokens.forEach((tok, p) => {
+    const partial = posEnc.map((row, i) => (i <= p ? row : zeroMat[i]));
+    steps.push(makeStep(steps.length, `Compute sinusoidal PE(pos=${p}) for "${tok}" using alternating sin/cos waves in [-1, 1].`, { ...base, phase: 'position', emb, posEnc: partial, combined: zeroMat, activeRow: p }));
+  });
+  tokens.forEach((tok, p) => {
+    const partial = combined.map((row, i) => (i <= p ? row : zeroMat[i]));
+    steps.push(makeStep(steps.length, `Combine pos=${p} ("${tok}"): x = emb[${p}] + PE[${p}].`, { ...base, phase: 'combine', emb, posEnc, combined: partial, activeRow: p }));
+  });
+
+  return { algorithm: 'Tokenizer & Embeddings', complexity: { time: 'O(n · d)', space: 'O(n · d)' }, steps };
 }

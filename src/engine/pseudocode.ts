@@ -392,5 +392,6 @@ export const KV_CACHE_CODE: CodeTemplate = {
 
 export function activeKvCacheLine(state: KvCacheSnapshot): string | null {
   if (state.phase === 'prefill') return 'prefill';
+  if (state.phase === 'lookup') return 'lookup';
   return state.useCache ? 'append' : 'compute';
 }

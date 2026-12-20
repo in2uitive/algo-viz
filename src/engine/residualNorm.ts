@@ -23,6 +23,7 @@ export interface ResidualNormSnapshot {
   readonly output: readonly number[];
   readonly gradNorms: readonly number[];
   readonly plainGradNorms: readonly number[];
+  readonly activeLayer: number | null;
 }
 
 export const EPS = 1e-5;
@@ -83,6 +84,7 @@ function makeStep(index: number, description: string, state: ResidualNormSnapsho
       output: [...state.output],
       gradNorms: [...state.gradNorms],
       plainGradNorms: [...state.plainGradNorms],
+      activeLayer: state.activeLayer,
     },
   };
 }
@@ -95,14 +97,23 @@ export function generateResidualNormTrace(scenario: ResidualScenario, useResidua
   const gradNorms = useResidual ? skipGradNorms : plainGradNorms;
   const zero = scenario.x.map(() => 0);
 
-  const base = { useResidual, input: scenario.x, mean, std, normalized, sublayer: scenario.sublayer, output, gradNorms, plainGradNorms };
+  const base = { useResidual, input: scenario.x, mean, std, normalized, sublayer: scenario.sublayer, output, gradNorms, plainGradNorms, activeLayer: null };
   const steps: TraceStep<ResidualNormSnapshot>[] = [
-    makeStep(0, `Raw input x: μ=${mean.toFixed(2)}, σ=${std.toFixed(2)}.`, { ...base, phase: 'input', normalized: zero, output: zero }),
-    makeStep(1, `LayerNorm(x): centered to μ=0.00, σ=1.00 (guarded by ε=1e-5).`, { ...base, phase: 'norm', output: zero }),
-    makeStep(2, `Compute sublayer delta (Attention / FFN output) from normalized vector.`, { ...base, phase: 'sublayer', output: zero }),
-    makeStep(3, useResidual ? 'Residual Skip ON: output = x + sublayer(LayerNorm(x)) preserves the identity highway.' : 'Residual Skip OFF: output = sublayer(LayerNorm(x)) discards direct x pathway.', { ...base, phase: 'add' }),
-    makeStep(4, useResidual ? `Deep gradient norm stays healthy (${gradNorms[gradNorms.length - 1].toFixed(2)}) vs plain (${plainGradNorms[plainGradNorms.length - 1].toFixed(3)}).` : `Without skip connections, gradient shrinks to ${plainGradNorms[plainGradNorms.length - 1].toFixed(3)} after ${scenario.layers} layers!`, { ...base, phase: 'gradients' }),
+    makeStep(0, `Raw input vector x loaded (${scenario.x.length} dims).`, { ...base, phase: 'input', normalized: zero, output: zero }),
+    makeStep(1, `Compute vector mean: μ = ${mean.toFixed(2)}.`, { ...base, phase: 'norm', normalized: zero, output: zero }),
+    makeStep(2, `Compute vector std dev: σ = ${std.toFixed(2)} (guarded with ε=1e-5).`, { ...base, phase: 'norm', normalized: zero, output: zero }),
+    makeStep(3, `Normalize x_norm = (x - μ) / √(σ² + ε) → centered at μ=0.00, σ=1.00.`, { ...base, phase: 'norm', output: zero }),
+    makeStep(4, `Compute sublayer delta (Attention / FFN output) from normalized vector.`, { ...base, phase: 'sublayer', output: zero }),
+    makeStep(5, useResidual ? 'Residual Skip ON: output = x + delta preserves the identity highway.' : 'Residual Skip OFF: output = delta discards direct x pathway.', { ...base, phase: 'add' }),
   ];
+  gradNorms.forEach((g, l) => {
+    const partial = gradNorms.map((v, i) => (i <= l ? v : 0));
+    const partialPlain = plainGradNorms.map((v, i) => (i <= l ? v : 0));
+    const desc = useResidual
+      ? `Backprop Layer L${l + 1}: gradient = ${g.toFixed(2)} (vs ${plainGradNorms[l].toFixed(3)} without skip).`
+      : `Backprop Layer L${l + 1}: gradient shrinks to ${g.toFixed(3)} without skip connection!`;
+    steps.push(makeStep(steps.length, desc, { ...base, phase: 'gradients', gradNorms: partial, plainGradNorms: partialPlain, activeLayer: l }));
+  });
 
   return { algorithm: useResidual ? 'Residual + LayerNorm' : 'Plain Stack (No Skip)', complexity: { time: 'O(d)', space: 'O(d)' }, steps };
 }

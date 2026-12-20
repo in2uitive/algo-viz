@@ -26,7 +26,7 @@ function GradBars({ state }: { state: ResidualNormSnapshot }) {
       </div>
       <div className="grid grid-cols-6 gap-2">
         {state.gradNorms.map((g, i) => (
-          <div key={i} className="flex flex-col items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/60 p-2 font-mono text-[10px]">
+          <div key={i} className={`flex flex-col items-center gap-1 rounded-lg border p-2 font-mono text-[10px] ${state.activeLayer === i ? 'border-amber-400 bg-amber-950/30 ring-1 ring-amber-400/50' : 'border-slate-800 bg-slate-900/60'}`}>
             <div className="flex h-20 w-full items-end justify-center gap-1">
               <div style={{ height: `${Math.max(4, Math.round(g * 100))}%` }} className={`w-3 rounded-t ${state.useResidual ? 'bg-emerald-400' : 'bg-rose-400'}`} />
               {state.useResidual && (
@@ -45,12 +45,11 @@ function GradBars({ state }: { state: ResidualNormSnapshot }) {
 export function ResidualNormView() {
   const [scenarioId, setScenarioId] = useState(RESIDUAL_SCENARIOS[0].id);
   const [useResidual, setUseResidual] = useState(true);
-  const [stepIndex, setStepIndex] = useState(4);
   const [isPlaying, setIsPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(DEFAULT_SPEED_MS);
-
   const scenario = RESIDUAL_SCENARIOS.find((s) => s.id === scenarioId) ?? RESIDUAL_SCENARIOS[0];
   const trace = useMemo(() => generateResidualNormTrace(scenario, useResidual), [scenario, useResidual]);
+  const [stepIndex, setStepIndex] = useState(trace.steps.length - 1);
   const safeIdx = clampStepIndex(stepIndex, trace.steps.length);
   const step = trace.steps[safeIdx];
 
@@ -65,7 +64,10 @@ export function ResidualNormView() {
         howToRead="Emerald bars = gradient norm with Residual Skip ON; faint rose bars = plain stack without skips vanishing layer by layer. Toggle Residual Skip OFF to compare directly."
         scenarios={RESIDUAL_SCENARIOS}
         activeScenarioId={scenarioId}
-        onSelectScenario={(id) => { setScenarioId(id); setIsPlaying(false); setStepIndex(4); }}
+        onSelectScenario={(id) => {
+          const nextSc = RESIDUAL_SCENARIOS.find((s) => s.id === id) ?? RESIDUAL_SCENARIOS[0];
+          setScenarioId(nextSc.id); setIsPlaying(false); setStepIndex(generateResidualNormTrace(nextSc, useResidual).steps.length - 1);
+        }}
       />
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 space-y-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

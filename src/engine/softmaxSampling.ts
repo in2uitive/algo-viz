@@ -135,12 +135,24 @@ export function generateSoftmaxSamplingTrace(
   const base = { temperature: temp, topK: k, topP: pCutoff, tokens, rawLogits, scaledLogits, baseProbs };
   const steps: TraceStep<SoftmaxSnapshot>[] = [
     makeStep(0, `Raw logits from LM head for "${scenario.prompt} ___".`, { ...base, phase: 'logits', keptMask: tokens.map(() => true), finalProbs: stableSoftmax(rawLogits), sampledToken: null }),
-    makeStep(1, `Scale logits by 1 / T (T = ${temp.toFixed(1)}): lower T sharpens peaks, higher T flattens.`, { ...base, phase: 'temp', keptMask: tokens.map(() => true), finalProbs: baseProbs, sampledToken: null }),
-    makeStep(2, `Apply Top-k filter (k = ${k}): keep only the ${k} highest-scoring tokens.`, { ...base, phase: 'topk', keptMask: topKMask, finalProbs: topKProbs, sampledToken: null }),
-    makeStep(3, `Apply Top-p nucleus filter (p = ${pCutoff.toFixed(2)}): retain smallest set reaching p (${keptCount} kept, always ≥ 1).`, { ...base, phase: 'topp', keptMask, finalProbs, sampledToken: null }),
-    makeStep(4, `Renormalize kept tokens via stable softmax (max-subtracted): Σp = ${finalProbs.reduce((a, b) => a + b, 0).toFixed(2)}.`, { ...base, phase: 'softmax', keptMask, finalProbs, sampledToken: null }),
-    makeStep(5, `Sampled next token "${sampledToken}" (p = ${((finalProbs[tokens.indexOf(sampledToken)] ?? 0) * 100).toFixed(1)}%).`, { ...base, phase: 'sample', keptMask, finalProbs, sampledToken }),
+    makeStep(1, `Find max logit (${Math.max(...rawLogits).toFixed(1)}) for numerically stable softmax (prevents exp overflow).`, { ...base, phase: 'temp', keptMask: tokens.map(() => true), finalProbs: stableSoftmax(rawLogits), sampledToken: null }),
+    makeStep(2, `Scale logits by 1 / T (T = ${temp.toFixed(1)}): lower T sharpens peaks, higher T flattens.`, { ...base, phase: 'temp', keptMask: tokens.map(() => true), finalProbs: baseProbs, sampledToken: null }),
+    makeStep(3, `Apply Top-k filter (k = ${k}): keep only the ${k} highest-scoring tokens.`, { ...base, phase: 'topk', keptMask: topKMask, finalProbs: topKProbs, sampledToken: null }),
   ];
+
+  const runningMask = tokens.map(() => false);
+  let runningCum = 0;
+  for (const idx of order) {
+    if (!topKMask[idx]) continue;
+    if (runningCum >= pCutoff && runningMask.some(Boolean)) break;
+    runningMask[idx] = true;
+    runningCum += topKProbs[idx];
+    const partialProbs = stableSoftmax(scaledLogits.map((z, i) => (runningMask[i] ? z : -Infinity)));
+    steps.push(makeStep(steps.length, `Top-p nucleus: keep "${tokens[idx]}" (cum p = ${(Math.min(1, runningCum) * 100).toFixed(1)}% / target ${(pCutoff * 100).toFixed(0)}%).`, { ...base, phase: 'topp', keptMask: runningMask, finalProbs: partialProbs, sampledToken: null }));
+  }
+
+  steps.push(makeStep(steps.length, `Renormalize ${keptCount} kept token(s) via stable softmax: Σp = ${finalProbs.reduce((a, b) => a + b, 0).toFixed(2)}.`, { ...base, phase: 'softmax', keptMask, finalProbs, sampledToken: null }));
+  steps.push(makeStep(steps.length, `Sampled next token "${sampledToken}" (p = ${((finalProbs[tokens.indexOf(sampledToken)] ?? 0) * 100).toFixed(1)}%).`, { ...base, phase: 'sample', keptMask, finalProbs, sampledToken }));
 
   return { algorithm: 'Output Softmax & Sampling', complexity: { time: 'O(V log V)', space: 'O(V)' }, steps };
 }
