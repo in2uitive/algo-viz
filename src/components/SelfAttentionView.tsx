@@ -20,7 +20,7 @@ function cellDisplay(state: SelfAttentionSnapshot, i: number, j: number): { text
   return { text: w.toFixed(2), bg: `rgba(99,102,241,${Math.min(0.9, Math.max(0.1, w))})` };
 }
 
-function QkvMatrix({ title, accent, tokens, matrix, activeRow, visible, tintRgb }: {
+function QkvMatrix({ title, accent, tokens, matrix, activeRow, visible, tintRgb, highlightAll }: {
   title: string;
   accent: string;
   tokens: readonly string[];
@@ -28,10 +28,11 @@ function QkvMatrix({ title, accent, tokens, matrix, activeRow, visible, tintRgb 
   activeRow: number | null;
   visible: (rowIdx: number) => boolean;
   tintRgb: string;
+  highlightAll?: boolean;
 }) {
   const cols = matrix[0]?.length ?? 0;
   return (
-    <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 space-y-1.5">
+    <div className={`min-w-0 rounded-xl border bg-slate-950/75 p-2.5 space-y-1.5 transition-all duration-300 ${highlightAll ? 'border-amber-400/60 ring-1 ring-amber-400/30' : 'border-slate-800'}`}>
       <div className={`text-[11px] font-semibold ${accent}`}>{title}</div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[180px] table-fixed border-separate border-spacing-0.5 text-center font-mono text-[10px]">
@@ -46,7 +47,7 @@ function QkvMatrix({ title, accent, tokens, matrix, activeRow, visible, tintRgb 
           <tbody>
             {tokens.map((tok, i) => {
               const show = visible(i);
-              const isAct = activeRow === i;
+              const isAct = activeRow === i || Boolean(highlightAll);
               return (
                 <tr key={`${tok}-${i}`}>
                   <th className={`truncate rounded px-1 py-1 text-left whitespace-nowrap ${isAct ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/60' : 'bg-slate-800/50 text-slate-300'}`}>{tok}</th>
@@ -122,8 +123,8 @@ export function SelfAttentionView() {
   const showK = !(st.phase === 'qkv' && isAllZero(st.k));
   const showV = !(st.phase === 'qkv' && isAllZero(st.v));
   const qActiveRow = st.phase === 'scores' ? st.activeRow : null;
-  const kActiveRow = null;
-  const vActiveRow = st.phase === 'output' ? st.activeRow : null;
+  const kHighlightAll = st.phase === 'scores';
+  const vHighlightAll = st.phase === 'output';
   const outActiveRow = st.phase === 'output' ? (st.activeRow ?? safeQuery) : null;
 
   return (
@@ -159,8 +160,8 @@ export function SelfAttentionView() {
         </div>
         <div className="grid gap-2.5 md:grid-cols-3">
           <QkvMatrix title="Q (Queries)" accent="text-sky-300" tokens={st.tokens} matrix={st.q} activeRow={qActiveRow} visible={() => true} tintRgb="56,189,248" />
-          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={kActiveRow} visible={() => showK} tintRgb="167,139,250" />
-          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={vActiveRow} visible={() => showV} tintRgb="52,211,153" />
+          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={null} highlightAll={kHighlightAll} visible={() => showK} tintRgb="167,139,250" />
+          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={null} highlightAll={vHighlightAll} visible={() => showV} tintRgb="52,211,153" />
         </div>
         <div className="grid gap-2.5 lg:grid-cols-[1.25fr_1fr]">
           <AttentionHeatmap state={st} queryIdx={safeQuery} onSelectQuery={setQueryIdx} />
