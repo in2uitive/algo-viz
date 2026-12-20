@@ -27,6 +27,7 @@ export interface SoftmaxSnapshot {
   readonly keptMask: readonly boolean[];
   readonly finalProbs: readonly number[];
   readonly sampledToken: string | null;
+  readonly sampleRoll: number;
 }
 
 export const SOFTMAX_SCENARIOS: readonly SoftmaxScenario[] = [
@@ -132,7 +133,7 @@ export function generateSoftmaxSamplingTrace(
   const sampledToken = sampleFromProbs(tokens, finalProbs, sampleRoll);
   const keptCount = keptMask.filter(Boolean).length;
 
-  const base = { temperature: temp, topK: k, topP: pCutoff, tokens, rawLogits, scaledLogits, baseProbs };
+  const base = { temperature: temp, topK: k, topP: pCutoff, tokens, rawLogits, scaledLogits, baseProbs, sampleRoll };
   const steps: TraceStep<SoftmaxSnapshot>[] = [
     makeStep(0, `Raw logits from LM head for "${scenario.prompt} ___".`, { ...base, phase: 'logits', keptMask: tokens.map(() => true), finalProbs: stableSoftmax(rawLogits), sampledToken: null }),
     makeStep(1, `Find max logit (${Math.max(...rawLogits).toFixed(1)}) for numerically stable softmax (prevents exp overflow).`, { ...base, phase: 'temp', keptMask: tokens.map(() => true), finalProbs: stableSoftmax(rawLogits), sampledToken: null }),
