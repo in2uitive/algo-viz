@@ -16,10 +16,10 @@ function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
       {state.tokens.length === 0 ? (
         <p className="font-mono text-xs text-slate-500">Enter text above to inspect token vectors.</p>
       ) : (
-        <table className="w-full min-w-[300px] border-separate border-spacing-1 text-center font-mono text-xs">
+        <table className="w-full min-w-[340px] table-fixed border-separate border-spacing-1 text-center font-mono text-xs">
           <thead>
             <tr>
-              <th className="px-2 py-1 text-left text-[11px] text-slate-500">pos / token</th>
+              <th className="w-28 px-2 py-1 text-left text-[11px] text-slate-500 sm:w-32">pos / token</th>
               {Array.from({ length: state.dim }, (_, d) => (
                 <th key={d} className="rounded bg-slate-800/80 px-2 py-1 text-slate-300">d{d}</th>
               ))}
@@ -28,7 +28,7 @@ function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
           <tbody>
             {state.tokens.map((tok, p) => (
               <tr key={`${tok}-${p}`}>
-                <th className="rounded bg-slate-800/60 px-2 py-1 text-left text-amber-200 whitespace-nowrap">{p}: {tok}</th>
+                <th className="truncate rounded bg-slate-800/60 px-2 py-1.5 text-left text-amber-200 whitespace-nowrap">{p}: {tok}</th>
                 {Array.from({ length: state.dim }, (_, d) => {
                   const val = mat[p]?.[d] ?? 0;
                   const bg = state.phase === 'tokenize'
@@ -37,7 +37,7 @@ function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
                       ? `rgba(16,185,129,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`
                       : `rgba(244,63,94,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`;
                   return (
-                    <td key={d} style={{ backgroundColor: bg }} className="rounded px-2 py-1.5 tabular-nums text-slate-100">
+                    <td key={d} style={{ backgroundColor: bg }} className="h-8 rounded px-2 py-1.5 tabular-nums text-slate-100">
                       {state.phase === 'tokenize' ? '—' : val.toFixed(2)}
                     </td>
                   );
