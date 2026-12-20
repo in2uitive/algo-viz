@@ -21,23 +21,23 @@ function cellDisplay(state: SelfAttentionSnapshot, i: number, j: number): { text
 function AttentionHeatmap({ state, queryIdx, onSelectQuery }: { state: SelfAttentionSnapshot; queryIdx: number; onSelectQuery: (i: number) => void }) {
   return (
     <div data-testid="attention-heatmap" className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-      <table className="w-full min-w-[300px] border-separate border-spacing-1 text-center font-mono text-xs">
+      <table className="w-full min-w-[320px] table-fixed border-separate border-spacing-1 text-center font-mono text-xs">
         <thead>
           <tr>
-            <th className="px-2 py-1 text-left text-[11px] text-slate-500">Q \ K</th>
-            {state.tokens.map((tok, j) => <th key={j} className="rounded bg-slate-800/80 px-2 py-1 text-sky-200">{tok}</th>)}
+            <th className="w-20 px-2 py-1 text-left text-[11px] text-slate-500 sm:w-24">Q \ K</th>
+            {state.tokens.map((tok, j) => <th key={j} className="truncate rounded bg-slate-800/80 px-2 py-1 text-sky-200">{tok}</th>)}
           </tr>
         </thead>
         <tbody>
           {state.tokens.map((tok, i) => (
             <tr key={i}>
               <th className="text-left">
-                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full rounded px-2 py-1 text-left transition ${queryIdx === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
+                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-2 py-1.5 text-left transition ${queryIdx === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
               </th>
               {state.tokens.map((_, j) => {
                 const { text, bg } = cellDisplay(state, i, j);
                 return (
-                  <td key={j} style={{ backgroundColor: bg }} className={`rounded px-2 py-2 tabular-nums text-slate-100 transition ${queryIdx === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
+                  <td key={j} style={{ backgroundColor: bg }} className={`h-9 rounded px-2 py-1.5 tabular-nums text-slate-100 transition ${queryIdx === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
                 );
               })}
             </tr>
