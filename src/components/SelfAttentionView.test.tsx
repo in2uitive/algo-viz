@@ -8,6 +8,7 @@ describe('SelfAttentionView', () => {
   it('renders LLM track, ProblemBanner, causal toggle, heatmap, query selector, CodePanel, and PlaybackControls', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'LLM' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Self-Attention' }));
 
     expect(screen.getByTestId('self-attn-banner')).toBeTruthy();
     expect(screen.getByTestId('when-to-use').textContent).toMatch(/context|sequence|token/i);

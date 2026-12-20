@@ -20,7 +20,7 @@ const MODULES: readonly { id: LlmTargetTab; label: string; enabled: boolean }[] 
 const ENABLED_SET = new Set<LlmTargetTab>(MODULES.filter((m) => m.enabled).map((m) => m.id));
 
 export function LlmView() {
-  const [active, setActive] = useState<LlmTargetTab>('self-attention');
+  const [active, setActive] = useState<LlmTargetTab>('overview');
   return (
     <div className="space-y-3 sm:space-y-4">
       <div role="tablist" aria-label="LLM modules" className="-mx-1 flex flex-nowrap gap-1.5 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
