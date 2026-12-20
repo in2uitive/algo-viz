@@ -112,9 +112,13 @@ function NormScalePanel({ state, stepIndex }: { state: ResidualNormSnapshot; ste
   const showMean = stepIndex >= 1;
   const showStd = stepIndex >= 2;
   const showNorm = stepIndex >= 3;
+  const isMeanStep = stepIndex === 1;
+  const isStdStep = stepIndex === 2;
 
   const rawMaxAbs = Math.max(1, ...state.input.map((v) => Math.abs(v)));
   const normMaxAbs = 2.0;
+  const meanPct = 50 + (Math.max(-rawMaxAbs, Math.min(rawMaxAbs, state.mean)) / rawMaxAbs) * 50;
+  const sumExpr = state.input.map((v) => v.toFixed(1)).join(' + ');
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2.5">
@@ -124,12 +128,41 @@ function NormScalePanel({ state, stepIndex }: { state: ResidualNormSnapshot; ste
           {showMean ? `μ=${state.mean.toFixed(2)}` : 'μ=—'} · {showStd ? `σ=${state.std.toFixed(2)}` : 'σ=—'} → {showNorm ? 'μ=0.00 · σ=1.00' : 'pending'}
         </span>
       </div>
+
+      {/* Live μ and σ formula cards */}
+      <div className="grid gap-2 md:grid-cols-2 font-mono text-[10px]">
+        <div className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition-all duration-300 ${
+          isMeanStep
+            ? 'border-amber-400 bg-amber-950/35 text-amber-100 ring-1 ring-amber-400/50'
+            : showMean
+              ? 'border-sky-500/35 bg-slate-900/70 text-slate-200'
+              : 'border-slate-800/80 bg-slate-900/40 text-slate-600'
+        }`}>
+          <span className="truncate">{showMean ? `μ = (${sumExpr}) / ${state.input.length}` : 'μ = mean(x)'}</span>
+          <span className={`shrink-0 font-bold tabular-nums ${isMeanStep ? 'text-amber-300' : showMean ? 'text-sky-300' : 'text-slate-600'}`}>
+            {showMean ? `= ${state.mean.toFixed(2)}` : '= —'}
+          </span>
+        </div>
+        <div className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition-all duration-300 ${
+          isStdStep
+            ? 'border-amber-400 bg-amber-950/35 text-amber-100 ring-1 ring-amber-400/50'
+            : showStd
+              ? 'border-sky-500/35 bg-slate-900/70 text-slate-200'
+              : 'border-slate-800/80 bg-slate-900/40 text-slate-600'
+        }`}>
+          <span className="truncate">σ = √(mean((x − μ)²) + ε)</span>
+          <span className={`shrink-0 font-bold tabular-nums ${isStdStep ? 'text-amber-300' : showStd ? 'text-sky-300' : 'text-slate-600'}`}>
+            {showStd ? `= ${state.std.toFixed(2)}` : '= —'}
+          </span>
+        </div>
+      </div>
+
       <div className="grid gap-3 md:grid-cols-2 font-mono text-[10px]">
         {/* Before */}
-        <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-2.5 space-y-1.5">
+        <div className={`rounded-lg border p-2.5 space-y-1.5 transition-all duration-300 ${isMeanStep || isStdStep ? 'border-amber-400/60 bg-slate-900/70' : 'border-slate-800 bg-slate-900/50'}`}>
           <div className="flex items-center justify-between text-slate-300">
             <span className="font-sans text-[11px] font-semibold text-indigo-300">Before: Raw x</span>
-            <span>μ={showMean ? state.mean.toFixed(2) : '—'}</span>
+            <span className={isMeanStep ? 'font-bold text-amber-300' : ''}>μ={showMean ? state.mean.toFixed(2) : '—'}</span>
           </div>
           <div className="space-y-1">
             {state.input.map((v, i) => {
@@ -140,6 +173,13 @@ function NormScalePanel({ state, stepIndex }: { state: ResidualNormSnapshot; ste
                   <span className="w-5 text-slate-500">d{i}</span>
                   <div className="relative h-3 flex-1 rounded bg-slate-950/80">
                     <div className="absolute inset-y-0 left-1/2 w-px bg-slate-700" />
+                    {showMean && (
+                      <div
+                        style={{ left: `${meanPct}%` }}
+                        className={`absolute inset-y-0 w-0.5 transition-all duration-300 ${isMeanStep || isStdStep ? 'bg-amber-400' : 'bg-amber-400/50'}`}
+                        title={`μ = ${state.mean.toFixed(2)}`}
+                      />
+                    )}
                     <div
                       style={{
                         width: `${widthPct}%`,
@@ -269,8 +309,15 @@ export function ResidualNormView({ onNavigate }: { onNavigate?: (tab: LlmTargetT
           <button type="button" onClick={() => setUseResidual((v) => !v)} className={`rounded-md border px-3 py-1.5 font-medium transition ${useResidual ? 'border-emerald-400/60 bg-emerald-600 text-white' : 'border-rose-500/50 bg-rose-950/60 text-rose-200'}`}>
             Residual Skip: {useResidual ? 'ON' : 'OFF'}
           </button>
-          <span data-testid="norm-stats" className="rounded-md bg-slate-800 px-2.5 py-1 font-mono text-sky-300">
-            μ = {st.mean.toFixed(2)} · σ = {st.std.toFixed(2)}
+          <span
+            data-testid="norm-stats"
+            className={`rounded-md border px-2.5 py-1 font-mono transition-all duration-300 ${
+              safeIdx === 1 || safeIdx === 2
+                ? 'border-amber-400 bg-amber-950/40 text-amber-200'
+                : 'border-transparent bg-slate-800 text-sky-300'
+            }`}
+          >
+            μ = {safeIdx >= 1 ? st.mean.toFixed(2) : '—'} · σ = {safeIdx >= 2 ? st.std.toFixed(2) : '—'}
           </span>
         </div>
         <FlowDiagram state={st} stepIndex={safeIdx} onNavigate={onNavigate} />
