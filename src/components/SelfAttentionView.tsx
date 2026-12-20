@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { activeSelfAttentionLine, SELF_ATTENTION_CODE } from '../engine/pseudocode';
-import { ATTENTION_SCENARIOS, generateSelfAttentionTrace, type SelfAttentionSnapshot } from '../engine/selfAttention';
+import { ATTENTION_SCENARIOS, generateSelfAttentionTrace, type Matrix, type SelfAttentionSnapshot } from '../engine/selfAttention';
 import { DEFAULT_SPEED_MS, clampStepIndex } from '../engine/trace';
 import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
@@ -20,47 +20,87 @@ function cellDisplay(state: SelfAttentionSnapshot, i: number, j: number): { text
   return { text: w.toFixed(2), bg: `rgba(99,102,241,${Math.min(0.9, Math.max(0.1, w))})` };
 }
 
-function AttentionHeatmap({ state, queryIdx, onSelectQuery }: { state: SelfAttentionSnapshot; queryIdx: number; onSelectQuery: (i: number) => void }) {
+function QkvMatrix({ title, accent, tokens, matrix, activeRow, visible, tintRgb }: {
+  title: string;
+  accent: string;
+  tokens: readonly string[];
+  matrix: Matrix;
+  activeRow: number | null;
+  visible: (rowIdx: number) => boolean;
+  tintRgb: string;
+}) {
+  const cols = matrix[0]?.length ?? 0;
   return (
-    <div data-testid="attention-heatmap" className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-      <table className="w-full min-w-[320px] table-fixed border-separate border-spacing-1 text-center font-mono text-xs">
+    <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 space-y-1.5">
+      <div className={`text-[11px] font-semibold ${accent}`}>{title}</div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[180px] table-fixed border-separate border-spacing-0.5 text-center font-mono text-[10px]">
+          <thead>
+            <tr>
+              <th className="w-12 px-1 py-0.5 text-left text-slate-500">tok</th>
+              {Array.from({ length: cols }, (_, d) => (
+                <th key={d} className="rounded bg-slate-800/80 py-0.5 text-slate-400">d{d}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tokens.map((tok, i) => {
+              const show = visible(i);
+              const isAct = activeRow === i;
+              return (
+                <tr key={`${tok}-${i}`}>
+                  <th className={`truncate rounded px-1 py-1 text-left whitespace-nowrap ${isAct ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/60' : 'bg-slate-800/50 text-slate-300'}`}>{tok}</th>
+                  {Array.from({ length: cols }, (_, d) => {
+                    const val = matrix[i]?.[d] ?? 0;
+                    const alpha = Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55));
+                    return (
+                      <td
+                        key={d}
+                        style={{ backgroundColor: show ? `rgba(${tintRgb},${alpha})` : 'rgba(30,41,59,0.45)' }}
+                        className={`h-6 rounded px-0.5 tabular-nums text-slate-100 transition-all duration-300 ${isAct ? 'ring-1 ring-amber-400/40' : ''}`}
+                      >
+                        {show ? val.toFixed(2) : '—'}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function AttentionHeatmap({ state, queryIdx, onSelectQuery }: { state: SelfAttentionSnapshot; queryIdx: number; onSelectQuery: (i: number) => void }) {
+  const title = state.phase === 'scores' || state.phase === 'mask' ? 'Scores (QKᵀ / √d_k)' : state.phase === 'qkv' ? 'Scores (pending Q, K)' : 'Attention Weights (softmax)';
+  return (
+    <div data-testid="attention-heatmap" className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/75 p-2.5 space-y-1.5">
+      <div className="text-[11px] font-semibold text-indigo-300">{title}</div>
+      <table className="w-full min-w-[290px] table-fixed border-separate border-spacing-1 text-center font-mono text-xs">
         <thead>
           <tr>
-            <th className="w-20 px-2 py-1 text-left text-[11px] text-slate-500 sm:w-24">Q \ K</th>
-            {state.tokens.map((tok, j) => <th key={j} className="truncate rounded bg-slate-800/80 px-2 py-1 text-sky-200">{tok}</th>)}
+            <th className="w-16 px-1.5 py-1 text-left text-[10px] text-slate-500 sm:w-20">Q \ K</th>
+            {state.tokens.map((tok, j) => <th key={j} className="truncate rounded bg-slate-800/80 px-1.5 py-1 text-sky-200">{tok}</th>)}
           </tr>
         </thead>
         <tbody>
           {state.tokens.map((tok, i) => (
             <tr key={i}>
               <th className="text-left">
-                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-2 py-1.5 text-left transition ${queryIdx === i || state.activeRow === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
+                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-1.5 py-1.5 text-left transition ${queryIdx === i || state.activeRow === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
               </th>
               {state.tokens.map((_, j) => {
                 const { text, bg } = cellDisplay(state, i, j);
                 return (
-                  <td key={j} style={{ backgroundColor: bg }} className={`h-9 rounded px-2 py-1.5 tabular-nums text-slate-100 transition ${queryIdx === i || state.activeRow === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
+                  <td key={j} style={{ backgroundColor: bg }} className={`h-8 rounded px-1 py-1 tabular-nums text-slate-100 transition-all duration-300 ${queryIdx === i || state.activeRow === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
                 );
               })}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function VectorReadout({ state, queryIdx }: { state: SelfAttentionSnapshot; queryIdx: number }) {
-  const fmt = (row: readonly number[]) => `[${row.map((v) => v.toFixed(2)).join(', ')}]`;
-  return (
-    <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2 font-mono text-xs">
-      <div className="font-semibold text-amber-300">Active Query: &quot;{state.tokens[queryIdx]}&quot;</div>
-      <div className="text-slate-300"><span className="text-sky-300">Q[{queryIdx}]</span> = {fmt(state.q[queryIdx])}</div>
-      <div className="text-slate-300"><span className="text-violet-300">K[{queryIdx}]</span> = {fmt(state.k[queryIdx])}</div>
-      <div className="text-slate-300"><span className="text-emerald-300">V[{queryIdx}]</span> = {fmt(state.v[queryIdx])}</div>
-      <div className="border-t border-slate-800 pt-2 text-slate-200">
-        <span className="text-indigo-300">Output[{queryIdx}]</span> = {state.phase === 'output' ? fmt(state.output[queryIdx]) : 'pending weights @ V'}
-      </div>
     </div>
   );
 }
@@ -77,6 +117,11 @@ export function SelfAttentionView() {
   const safeIdx = clampStepIndex(stepIndex, trace.steps.length);
   const step = trace.steps[safeIdx];
   const safeQuery = Math.min(queryIdx, scenario.tokens.length - 1);
+  const st = step.state;
+  const hiRow = st.activeRow ?? safeQuery;
+  const isAllZero = (m: Matrix) => m.every((row) => row.every((v) => v === 0));
+  const showK = !(st.phase === 'qkv' && isAllZero(st.k));
+  const showV = !(st.phase === 'qkv' && isAllZero(st.v));
 
   return (
     <div className="space-y-4">
@@ -86,7 +131,7 @@ export function SelfAttentionView() {
         realWorldUses="GPT, Claude, Llama, BERT, Vision Transformers"
         goal="Let every token look at relevant tokens in the sequence by comparing its Query (Q) against all Keys (K), normalizing scores with softmax, and mixing Values (V)."
         whenToUse="Use to capture long-range context across a sequence in parallel (replacing slow RNN loops). Enable Causal Mask for autoregressive text generation; disable for bidirectional encoders."
-        howToRead="Rows = Query tokens (click to inspect vectors), Columns = Key tokens; brighter indigo = stronger attention weight. -∞ masks future tokens when Causal Mask is ON."
+        howToRead="Top row shows Q, K, V projections filling in. Bottom row shows QKᵀ/√dₖ scores → causal mask → softmax weights × V = Output. Click any query token row to inspect it."
         scenarios={ATTENTION_SCENARIOS}
         activeScenarioId={scenarioId}
         onSelectScenario={(id) => {
@@ -107,15 +152,28 @@ export function SelfAttentionView() {
               </select>
             </label>
           </div>
-          <span className="rounded-md bg-slate-800 px-2.5 py-1 font-mono text-indigo-300">O(n² · d) · d_k={step.state.dk}</span>
+          <span className="rounded-md bg-slate-800 px-2.5 py-1 font-mono text-indigo-300">O(n² · d) · d_k={st.dk}</span>
         </div>
-        <div className="grid gap-3 md:grid-cols-[1fr_280px]">
-          <AttentionHeatmap state={step.state} queryIdx={safeQuery} onSelectQuery={setQueryIdx} />
-          <VectorReadout state={step.state} queryIdx={safeQuery} />
+        <div className="grid gap-2.5 md:grid-cols-3">
+          <QkvMatrix title="Q (Queries)" accent="text-sky-300" tokens={st.tokens} matrix={st.q} activeRow={hiRow} visible={() => true} tintRgb="56,189,248" />
+          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={hiRow} visible={() => showK} tintRgb="167,139,250" />
+          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={hiRow} visible={() => showV} tintRgb="52,211,153" />
+        </div>
+        <div className="grid gap-2.5 lg:grid-cols-[1.25fr_1fr]">
+          <AttentionHeatmap state={st} queryIdx={safeQuery} onSelectQuery={setQueryIdx} />
+          <QkvMatrix
+            title="Output (weights @ V)"
+            accent="text-amber-300"
+            tokens={st.tokens}
+            matrix={st.output}
+            activeRow={hiRow}
+            visible={(i) => st.phase === 'output' && (st.activeRow === null || i <= st.activeRow)}
+            tintRgb="251,191,36"
+          />
         </div>
       </section>
       <PlaybackControls stepIndex={safeIdx} totalSteps={trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={step.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
-      <CodePanel template={SELF_ATTENTION_CODE} activeLineId={activeSelfAttentionLine(step.state)} />
+      <CodePanel template={SELF_ATTENTION_CODE} activeLineId={activeSelfAttentionLine(st)} />
     </div>
   );
 }
