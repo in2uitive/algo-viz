@@ -6,41 +6,54 @@ import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 import { ProblemBanner } from './ProblemBanner';
 
-function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
-  const mat = state.phase === 'lookup' ? state.emb : state.phase === 'position' ? state.posEnc : state.phase === 'combine' ? state.combined : [];
-  const label = state.phase === 'lookup' ? 'Token Embedding (emb)' : state.phase === 'position' ? 'Positional Encoding (PE)' : state.phase === 'combine' ? 'Combined (emb + PE)' : 'Awaiting lookup';
+interface MiniMatrixProps {
+  title: string;
+  accent: string;
+  tokens: readonly string[];
+  dim: number;
+  matrix: readonly (readonly number[])[];
+  isRowVisible: (rowIdx: number) => boolean;
+  activeRow: number | null;
+  highlightAll?: boolean;
+}
 
+function cellBg(val: number, hidden: boolean): string {
+  if (hidden) return 'rgba(30,41,59,0.45)';
+  const alpha = Math.min(0.68, Math.max(0.14, Math.abs(val) * 0.55));
+  return val >= 0 ? `rgba(16,185,129,${alpha})` : `rgba(244,63,94,${alpha})`;
+}
+
+function MiniMatrix({ title, accent, tokens, dim, matrix, isRowVisible, activeRow, highlightAll }: MiniMatrixProps) {
   return (
-    <div data-testid="embeddings-heatmap" className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2">
-      <div className="text-xs font-semibold text-sky-300">{label}</div>
-      {state.tokens.length === 0 ? (
-        <p className="font-mono text-xs text-slate-500">Enter text above to inspect token vectors.</p>
-      ) : (
-        <table className="w-full min-w-[340px] table-fixed border-separate border-spacing-1 text-center font-mono text-xs">
+    <div className={`min-w-0 rounded-xl border bg-slate-950/75 p-2.5 space-y-1.5 transition-all duration-300 ${highlightAll ? 'border-amber-400/50' : 'border-slate-800'}`}>
+      <div className={`text-[11px] font-semibold ${accent}`}>{title}</div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[210px] table-fixed border-separate border-spacing-0.5 text-center font-mono text-[10px]">
           <thead>
             <tr>
-              <th className="w-28 px-2 py-1 text-left text-[11px] text-slate-500 sm:w-32">pos / token</th>
-              {Array.from({ length: state.dim }, (_, d) => (
-                <th key={d} className="rounded bg-slate-800/80 px-2 py-1 text-slate-300">d{d}</th>
+              <th className="w-16 px-1 py-0.5 text-left text-[10px] text-slate-500">pos</th>
+              {Array.from({ length: dim }, (_, d) => (
+                <th key={d} className="rounded bg-slate-800/80 py-0.5 text-slate-400">d{d}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {state.tokens.map((tok, p) => {
-              const hidden = state.phase === 'tokenize' || (state.activeRow !== null && p > state.activeRow);
-              const isAct = state.activeRow === p;
+            {tokens.map((tok, p) => {
+              const hidden = !isRowVisible(p);
+              const isAct = activeRow === p;
               return (
                 <tr key={`${tok}-${p}`}>
-                  <th className={`truncate rounded px-2 py-1.5 text-left whitespace-nowrap ${isAct ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-amber-200'}`}>{p}: {tok}</th>
-                  {Array.from({ length: state.dim }, (_, d) => {
-                    const val = mat[p]?.[d] ?? 0;
-                    const bg = hidden
-                      ? 'rgba(30,41,59,0.5)'
-                      : val >= 0
-                        ? `rgba(16,185,129,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`
-                        : `rgba(244,63,94,${Math.min(0.65, Math.max(0.12, Math.abs(val) * 0.55))})`;
+                  <th className={`truncate rounded px-1 py-1 text-left whitespace-nowrap transition-colors duration-300 ${isAct ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/60' : 'bg-slate-800/50 text-slate-300'}`}>
+                    {p}:{tok}
+                  </th>
+                  {Array.from({ length: dim }, (_, d) => {
+                    const val = matrix[p]?.[d] ?? 0;
                     return (
-                      <td key={d} style={{ backgroundColor: bg }} className={`h-8 rounded px-2 py-1.5 tabular-nums text-slate-100 ${isAct ? 'ring-1 ring-amber-400/40' : ''}`}>
+                      <td
+                        key={d}
+                        style={{ backgroundColor: cellBg(val, hidden) }}
+                        className={`h-7 rounded px-0.5 tabular-nums text-slate-100 transition-all duration-300 ${isAct ? 'ring-1 ring-amber-400/50 font-semibold' : ''}`}
+                      >
                         {hidden ? '—' : val.toFixed(2)}
                       </td>
                     );
@@ -50,7 +63,60 @@ function EmbedHeatmap({ state }: { state: EmbeddingsSnapshot }) {
             })}
           </tbody>
         </table>
-      )}
+      </div>
+    </div>
+  );
+}
+
+function EmbeddingsEquation({ state }: { state: EmbeddingsSnapshot }) {
+  if (state.tokens.length === 0) {
+    return (
+      <div data-testid="embeddings-heatmap" className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 font-mono text-xs text-slate-500">
+        Enter text above to inspect token vectors.
+      </div>
+    );
+  }
+  const { phase, activeRow } = state;
+  const embVis = (p: number) => phase === 'position' || phase === 'combine' || (phase === 'lookup' && activeRow !== null && p <= activeRow);
+  const peVis = (p: number) => phase === 'combine' || (phase === 'position' && activeRow !== null && p <= activeRow);
+  const outVis = (p: number) => phase === 'combine' && activeRow !== null && p <= activeRow;
+  const eqAct = phase === 'combine' ? activeRow : null;
+  const opActive = phase === 'combine';
+
+  return (
+    <div data-testid="embeddings-heatmap" className="grid items-center gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
+      <MiniMatrix
+        title="Token Embedding (emb)"
+        accent="text-sky-300"
+        tokens={state.tokens}
+        dim={state.dim}
+        matrix={state.emb}
+        isRowVisible={embVis}
+        activeRow={phase === 'lookup' ? activeRow : eqAct}
+        highlightAll={phase === 'lookup'}
+      />
+      <div className={`text-center font-mono text-lg font-bold transition-all duration-300 ${opActive ? 'scale-110 text-amber-300' : 'text-slate-600'}`}>+</div>
+      <MiniMatrix
+        title="Positional Encoding (PE)"
+        accent="text-violet-300"
+        tokens={state.tokens}
+        dim={state.dim}
+        matrix={state.posEnc}
+        isRowVisible={peVis}
+        activeRow={phase === 'position' ? activeRow : eqAct}
+        highlightAll={phase === 'position'}
+      />
+      <div className={`text-center font-mono text-lg font-bold transition-all duration-300 ${opActive ? 'scale-110 text-amber-300' : 'text-slate-600'}`}>=</div>
+      <MiniMatrix
+        title="Combined (emb + PE)"
+        accent="text-emerald-300"
+        tokens={state.tokens}
+        dim={state.dim}
+        matrix={state.combined}
+        isRowVisible={outVis}
+        activeRow={eqAct}
+        highlightAll={phase === 'combine'}
+      />
     </div>
   );
 }
@@ -73,7 +139,7 @@ export function EmbeddingsView() {
         realWorldUses="GPT tiktoken, SentencePiece, Sinusoidal PE / RoPE in every LLM"
         goal="Convert raw text into token IDs, look up dense embedding vectors, and inject token order using alternating sin/cos positional encodings."
         whenToUse="Required at the entry of every Transformer because Self-Attention is permutation-invariant without positional encodings."
-        howToRead="Emerald cells = positive vector values, rose = negative. Try the 'Order matters' scenario to see two identical 'dog' tokens get distinct final vectors."
+        howToRead="Watch emb + PE = combined fill in row-by-row with amber highlights. Try 'Order matters' to see both 'dog' rows share identical emb but end up distinct after adding PE."
         scenarios={EMBED_SCENARIOS}
         activeScenarioId={scenarioId}
         onSelectScenario={(id) => {
@@ -99,7 +165,7 @@ export function EmbeddingsView() {
             </span>
           ))}
         </div>
-        <EmbedHeatmap state={step.state} />
+        <EmbeddingsEquation state={step.state} />
       </section>
       <PlaybackControls stepIndex={safeIdx} totalSteps={trace.steps.length} isPlaying={isPlaying} speedMs={speedMs} narration={step.description} onStepChange={setStepIndex} onPlayingChange={setIsPlaying} onSpeedChange={setSpeedMs} />
       <CodePanel template={EMBEDDINGS_CODE} activeLineId={activeEmbeddingsLine(step.state)} />
