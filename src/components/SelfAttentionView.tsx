@@ -145,9 +145,8 @@ export function SelfAttentionView() {
   const showV = !(st.phase === 'qkv' && isAllZero(st.v));
   const qActiveRow = st.phase === 'scores' ? st.activeRow : null;
   const kActiveRow = st.phase === 'scores' ? st.activeCol : null;
-  const vActiveCol = st.phase === 'output' ? st.activeCol : null;
+  const vHighlightAll = st.phase === 'output';
   const outActiveRow = st.phase === 'output' ? st.activeRow : null;
-  const outActiveCol = st.phase === 'output' ? st.activeCol : null;
 
   return (
     <div className="space-y-4">
@@ -183,7 +182,7 @@ export function SelfAttentionView() {
         <div className="grid gap-2.5 md:grid-cols-3">
           <QkvMatrix title="Q (Queries)" accent="text-sky-300" tokens={st.tokens} matrix={st.q} activeRow={qActiveRow} visible={() => true} tintRgb="56,189,248" />
           <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={kActiveRow} visible={() => showK} tintRgb="167,139,250" />
-          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={null} activeCol={vActiveCol} visible={() => showV} tintRgb="52,211,153" />
+          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={null} highlightAll={vHighlightAll} visible={() => showV} tintRgb="52,211,153" />
         </div>
         <div className="grid gap-2.5 lg:grid-cols-[1.25fr_1fr]">
           <AttentionHeatmap state={st} queryIdx={safeQuery} onSelectQuery={setQueryIdx} />
@@ -193,8 +192,7 @@ export function SelfAttentionView() {
             tokens={st.tokens}
             matrix={st.output}
             activeRow={outActiveRow}
-            activeCol={outActiveCol}
-            visible={(i, d) => st.phase === 'output' && (st.activeRow === null || i < st.activeRow || (i === st.activeRow && (st.activeCol === null || d <= st.activeCol)))}
+            visible={(i) => st.phase === 'output' && (st.activeRow === null || i <= st.activeRow)}
             tintRgb="251,191,36"
           />
         </div>
