@@ -82,7 +82,12 @@ export function TransformerBlockView({
             <select
               aria-label="Transformer layers"
               value={layers}
-              onChange={(e) => setLayers(Number(e.target.value))}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setLayers(next);
+                const match = LAYER_SCENARIOS.find((s) => s.layers === next);
+                setScenarioId(match ? match.id : 'custom');
+              }}
               className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 font-mono text-slate-100"
             >
               {[1, 6, 12, 32, 96].map((n) => <option key={n} value={n}>{n} layers</option>)}
