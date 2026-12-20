@@ -118,10 +118,13 @@ export function SelfAttentionView() {
   const step = trace.steps[safeIdx];
   const safeQuery = Math.min(queryIdx, scenario.tokens.length - 1);
   const st = step.state;
-  const hiRow = st.activeRow ?? safeQuery;
   const isAllZero = (m: Matrix) => m.every((row) => row.every((v) => v === 0));
   const showK = !(st.phase === 'qkv' && isAllZero(st.k));
   const showV = !(st.phase === 'qkv' && isAllZero(st.v));
+  const qActiveRow = st.phase === 'scores' ? st.activeRow : null;
+  const kActiveRow = null;
+  const vActiveRow = st.phase === 'output' ? st.activeRow : null;
+  const outActiveRow = st.phase === 'output' ? (st.activeRow ?? safeQuery) : null;
 
   return (
     <div className="space-y-4">
@@ -155,9 +158,9 @@ export function SelfAttentionView() {
           <span className="rounded-md bg-slate-800 px-2.5 py-1 font-mono text-indigo-300">O(n² · d) · d_k={st.dk}</span>
         </div>
         <div className="grid gap-2.5 md:grid-cols-3">
-          <QkvMatrix title="Q (Queries)" accent="text-sky-300" tokens={st.tokens} matrix={st.q} activeRow={hiRow} visible={() => true} tintRgb="56,189,248" />
-          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={hiRow} visible={() => showK} tintRgb="167,139,250" />
-          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={hiRow} visible={() => showV} tintRgb="52,211,153" />
+          <QkvMatrix title="Q (Queries)" accent="text-sky-300" tokens={st.tokens} matrix={st.q} activeRow={qActiveRow} visible={() => true} tintRgb="56,189,248" />
+          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={kActiveRow} visible={() => showK} tintRgb="167,139,250" />
+          <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={vActiveRow} visible={() => showV} tintRgb="52,211,153" />
         </div>
         <div className="grid gap-2.5 lg:grid-cols-[1.25fr_1fr]">
           <AttentionHeatmap state={st} queryIdx={safeQuery} onSelectQuery={setQueryIdx} />
@@ -166,7 +169,7 @@ export function SelfAttentionView() {
             accent="text-amber-300"
             tokens={st.tokens}
             matrix={st.output}
-            activeRow={hiRow}
+            activeRow={outActiveRow}
             visible={(i) => st.phase === 'output' && (st.activeRow === null || i <= st.activeRow)}
             tintRgb="251,191,36"
           />
