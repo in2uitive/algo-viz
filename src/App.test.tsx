@@ -9,7 +9,7 @@ describe('App', () => {
   it('renders the application title and symmetric 2-level navigation between Algorithms and System Design', async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByRole('heading', { name: /AlgoViz/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /HowItRuns/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Algorithms' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('tab', { name: 'Sorting' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Graph' })).toBeInTheDocument();

@@ -33,8 +33,8 @@ export function App() {
       <header className="border-b border-slate-800 bg-slate-900/70">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
           <div>
-            <h1 className="text-lg font-bold tracking-tight sm:text-xl">AlgoViz</h1>
-            <p className="text-[11px] text-slate-400 sm:text-xs">Interactive Algorithm &amp; System Design Visualizer</p>
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">HowItRuns</h1>
+            <p className="text-[11px] text-slate-400 sm:text-xs">Interactive Algorithms, System Design &amp; LLM Visualizer</p>
           </div>
           <nav aria-label="Learning tracks" className="flex gap-2">
             {TRACKS.map((track) => (
