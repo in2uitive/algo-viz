@@ -159,8 +159,13 @@ export function generateSelfAttentionTrace(
   }
 
   for (let r = 0; r < n; r += 1) {
-    const partialOut = output.map((row, i) => (i <= r ? row : emptyOut[i]));
-    push(`Output "${scenario.tokens[r]}": weighted sum of V vectors using attention row ${r}.`, { phase: 'output', scores: maskedScores, weights, output: partialOut, activeRow: r, activeCol: null });
+    for (let d = 0; d < dv; d += 1) {
+      const partialOut = output.map((row, i) =>
+        row.map((val, col) => (i < r || (i === r && col <= d) ? val : 0)),
+      );
+      const tok = scenario.tokens[r];
+      push(`Output[${tok}, d${d}] = dot(weights[${r}], V[:, ${d}]) = ${output[r][d].toFixed(2)}.`, { phase: 'output', scores: maskedScores, weights, output: partialOut, activeRow: r, activeCol: d });
+    }
   }
 
   return { algorithm: 'Self-Attention (Q, K, V)', complexity: { time: 'O(n² · d)', space: 'O(n²)' }, steps };
