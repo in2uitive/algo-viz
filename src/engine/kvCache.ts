@@ -34,6 +34,8 @@ export interface KvCacheSnapshot {
   readonly activeQ: readonly number[] | null;
   readonly activeK: readonly number[] | null;
   readonly activeV: readonly number[] | null;
+  readonly attnWeights: readonly number[];
+  readonly outputVec: readonly number[] | null;
   readonly workHistory: readonly KvWorkEntry[];
   readonly stepOps: number;
   readonly cachedOps: number;
@@ -69,6 +71,25 @@ function tokenVec(token: string, pos: number, salt: number): number[] {
   });
 }
 
+function computeDecodeAttention(
+  qNew: readonly number[],
+  kRows: readonly (readonly number[])[],
+  vRows: readonly (readonly number[])[],
+): { weights: number[]; output: number[] } {
+  const scale = Math.sqrt(KV_DIM);
+  const scores = kRows.map(
+    (kRow) => qNew.reduce((sum, val, d) => sum + val * kRow[d], 0) / scale,
+  );
+  const maxVal = Math.max(...scores);
+  const exps = scores.map((s) => Math.exp(s - maxVal));
+  const denom = exps.reduce((a, b) => a + b, 0);
+  const weights = exps.map((e) => Number((e / denom).toFixed(2)));
+  const output = Array.from({ length: KV_DIM }, (_, d) =>
+    Number(vRows.reduce((sum, vRow, i) => sum + (exps[i] / denom) * vRow[d], 0).toFixed(2)),
+  );
+  return { weights, output };
+}
+
 function makeStep(index: number, description: string, state: KvCacheSnapshot): TraceStep<KvCacheSnapshot> {
   return {
     index,
@@ -81,6 +102,8 @@ function makeStep(index: number, description: string, state: KvCacheSnapshot): T
       activeQ: state.activeQ ? [...state.activeQ] : null,
       activeK: state.activeK ? [...state.activeK] : null,
       activeV: state.activeV ? [...state.activeV] : null,
+      attnWeights: [...state.attnWeights],
+      outputVec: state.outputVec ? [...state.outputVec] : null,
       workHistory: state.workHistory.map((e) => ({ ...e })),
     },
   };
@@ -109,6 +132,8 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
           activeQ: null,
           activeK: null,
           activeV: null,
+          attnWeights: [],
+          outputVec: null,
           workHistory: [],
           stepOps: 0,
           cachedOps: 0,
@@ -158,6 +183,8 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
       activeQ: null,
       activeK: null,
       activeV: null,
+      attnWeights: [],
+      outputVec: null,
       workHistory: buildHistory(0),
       stepOps: prompt.length,
       cachedOps,
@@ -174,6 +201,9 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
     const stepOps = useCache ? 1 : nextLen;
     const savedPercent = uncachedOps > 0 ? Math.round(((uncachedOps - cachedOps) / uncachedOps) * 100) : 0;
     const nextSeen = [...seen, tok];
+    const nextK = allK.slice(0, nextLen);
+    const nextV = allV.slice(0, nextLen);
+    const { weights: attnWeights, output: outputVec } = computeDecodeAttention(allQ[pos], nextK, nextV);
     if (useCache) {
       steps.push(makeStep(steps.length, `1/2 Project new token "${tok}" → q_new, k_new, v_new (1 projection, reusing ${seen.length} cached K/V slots).`, {
         phase: 'lookup',
@@ -188,13 +218,15 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
         activeQ: allQ[pos],
         activeK: allK[pos],
         activeV: allV[pos],
+        attnWeights: [],
+        outputVec: null,
         workHistory: buildHistory(dIdx + 1),
         stepOps: 1,
         cachedOps,
         uncachedOps,
         savedPercent,
       }));
-      steps.push(makeStep(steps.length, `2/2 Append k_new/v_new for "${tok}" → q_new attends over all ${nextLen} slots (${cachedOps} vs ${uncachedOps} uncached, ${savedPercent}% saved).`, {
+      steps.push(makeStep(steps.length, `2/2 Append k_new/v_new for "${tok}" → q_new attends over all ${nextLen} K/V slots to build out_new (${cachedOps} vs ${uncachedOps} uncached, ${savedPercent}% saved).`, {
         phase: 'append',
         useCache,
         promptCount: prompt.length,
@@ -202,11 +234,13 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
         cachedTokens: nextSeen,
         activeToken: tok,
         activeDecodeIndex: dIdx,
-        kCache: allK.slice(0, nextLen),
-        vCache: allV.slice(0, nextLen),
+        kCache: nextK,
+        vCache: nextV,
         activeQ: allQ[pos],
         activeK: allK[pos],
         activeV: allV[pos],
+        attnWeights,
+        outputVec,
         workHistory: buildHistory(dIdx + 1),
         stepOps,
         cachedOps,
@@ -222,11 +256,13 @@ export function generateKvCacheTrace(scenario: KvScenario, useCache: boolean): T
         cachedTokens: nextSeen,
         activeToken: tok,
         activeDecodeIndex: dIdx,
-        kCache: allK.slice(0, nextLen),
-        vCache: allV.slice(0, nextLen),
+        kCache: nextK,
+        vCache: nextV,
         activeQ: allQ[pos],
         activeK: allK[pos],
         activeV: allV[pos],
+        attnWeights,
+        outputVec,
         workHistory: buildHistory(dIdx + 1),
         stepOps,
         cachedOps,

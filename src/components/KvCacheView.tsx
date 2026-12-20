@@ -9,7 +9,7 @@ import { ProblemBanner } from './ProblemBanner';
 function VecStrip({ label, vec, accent }: { label: string; vec: readonly (number | null)[]; accent: string }) {
   return (
     <div className="flex items-center gap-1 font-mono text-[10px]">
-      <span className={`w-10 shrink-0 font-semibold ${accent}`}>{label}</span>
+      <span className={`w-12 shrink-0 font-semibold ${accent}`}>{label}</span>
       {vec.map((v, d) => (
         <span
           key={d}
@@ -193,6 +193,83 @@ function CacheMatrix({
   );
 }
 
+function AttentionReadPanel({ state }: { state: KvCacheSnapshot }) {
+  const totalSlots = Math.max(state.totalPlannedTokens, state.cachedTokens.length);
+  const isReading = state.attnWeights.length > 0 && state.outputVec !== null;
+  const cachedUsed = isReading ? Math.max(0, state.attnWeights.length - 1) : 0;
+
+  return (
+    <div data-testid="kv-attention-read" className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-semibold text-indigo-300">
+          How Cached K &amp; V Are Used: <span className="font-mono font-normal text-slate-300">out_new = softmax(q_new · Kᵀ / √{KV_DIM}) · V</span>
+        </span>
+        <span className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
+          isReading
+            ? 'border-indigo-400/50 bg-indigo-950/60 text-indigo-200'
+            : 'border-slate-700 bg-slate-900/70 text-slate-400'
+        }`}>
+          {isReading
+            ? state.useCache
+              ? `Reads ${cachedUsed} cached + 1 new slot`
+              : `Reads ${state.attnWeights.length} recomputed slots`
+            : state.phase === 'lookup'
+              ? 'Waiting to append k_new, v_new'
+              : 'Waiting for decode step'}
+        </span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <div
+          className="grid gap-1 font-mono text-[10px]"
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, totalSlots)}, minmax(44px, 1fr))` }}
+        >
+          {Array.from({ length: totalSlots }, (_, i) => {
+            const w = isReading && i < state.attnWeights.length ? state.attnWeights[i] : null;
+            const tok = state.cachedTokens[i];
+            const isNewSlot = isReading && i === state.attnWeights.length - 1;
+            const bg = w !== null ? `rgba(99,102,241,${Math.min(0.85, Math.max(0.14, w * 1.9))})` : 'rgba(15,23,42,0.55)';
+            return (
+              <div
+                key={i}
+                style={{ backgroundColor: bg }}
+                className={`rounded-md border px-1 py-1 text-center transition-all duration-300 ${
+                  isNewSlot
+                    ? 'border-amber-400/80 text-amber-100'
+                    : w !== null
+                      ? state.useCache
+                        ? 'border-cyan-500/40 text-slate-100'
+                        : 'border-rose-500/40 text-slate-100'
+                      : 'border-slate-800/80 text-slate-600'
+                }`}
+              >
+                <div className="truncate text-[9px] opacity-85">{tok ?? `s${i}`}</div>
+                <div className="font-semibold tabular-nums">{w !== null ? w.toFixed(2) : '—'}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px] font-mono">
+        <div className="flex items-center gap-2">
+          <span className="text-slate-400">Weighted sum of V[0..{isReading ? state.attnWeights.length - 1 : 't'}] →</span>
+          <VecStrip
+            label="out_new"
+            vec={state.outputVec ?? Array.from({ length: KV_DIM }, () => null)}
+            accent="text-amber-300"
+          />
+        </div>
+        <span className="text-slate-400">
+          {isReading && state.activeToken
+            ? `→ predicts token after "${state.activeToken}"`
+            : '→ predicts next token'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function WorkComparison({ state }: { state: KvCacheSnapshot }) {
   const activeDecodeIdx = state.activeDecodeIndex;
   return (
@@ -332,6 +409,7 @@ export function KvCacheView() {
             <CacheMatrix title="K Cache (Keys)" accent="text-violet-300" tintRgb="167,139,250" rows={st.kCache} pendingVec={st.activeK} state={st} />
             <CacheMatrix title="V Cache (Values)" accent="text-emerald-300" tintRgb="52,211,153" rows={st.vCache} pendingVec={st.activeV} state={st} />
           </div>
+          <AttentionReadPanel state={st} />
           <WorkComparison state={st} />
         </div>
       </section>
