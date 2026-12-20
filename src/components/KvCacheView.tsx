@@ -6,13 +6,20 @@ import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
 import { ProblemBanner } from './ProblemBanner';
 
-function VecStrip({ label, vec, accent }: { label: string; vec: readonly number[]; accent: string }) {
+function VecStrip({ label, vec, accent }: { label: string; vec: readonly (number | null)[]; accent: string }) {
   return (
     <div className="flex items-center gap-1 font-mono text-[10px]">
       <span className={`w-10 shrink-0 font-semibold ${accent}`}>{label}</span>
       {vec.map((v, d) => (
-        <span key={d} className="w-10 rounded bg-slate-900/90 py-0.5 text-center tabular-nums text-slate-100 ring-1 ring-slate-700/80">
-          {v.toFixed(2)}
+        <span
+          key={d}
+          className={`w-10 rounded py-0.5 text-center tabular-nums ring-1 ${
+            v !== null
+              ? 'bg-slate-900/90 text-slate-100 ring-slate-700/80'
+              : 'bg-slate-900/40 text-slate-600 ring-slate-800/70'
+          }`}
+        >
+          {v !== null ? v.toFixed(2) : '—'}
         </span>
       ))}
     </div>
@@ -64,13 +71,11 @@ function IncomingTokenLane({ state }: { state: KvCacheSnapshot }) {
         </span>
       </div>
 
-      {state.activeQ && state.activeK && state.activeV && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <VecStrip label="q_new" vec={state.activeQ} accent="text-sky-300" />
-          <VecStrip label="k_new" vec={state.activeK} accent="text-violet-300" />
-          <VecStrip label="v_new" vec={state.activeV} accent="text-emerald-300" />
-        </div>
-      )}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <VecStrip label="q_new" vec={state.activeQ ?? Array.from({ length: KV_DIM }, () => null)} accent="text-sky-300" />
+        <VecStrip label="k_new" vec={state.activeK ?? Array.from({ length: KV_DIM }, () => null)} accent="text-violet-300" />
+        <VecStrip label="v_new" vec={state.activeV ?? Array.from({ length: KV_DIM }, () => null)} accent="text-emerald-300" />
+      </div>
     </div>
   );
 }
