@@ -8,7 +8,11 @@ import { ProblemBanner } from './ProblemBanner';
 
 function cellDisplay(state: SelfAttentionSnapshot, i: number, j: number): { text: string; bg: string } {
   if (state.phase === 'qkv') return { text: '—', bg: 'rgba(30,41,59,0.5)' };
-  if (state.phase === 'scores' && state.activeRow !== null && i > state.activeRow) return { text: '—', bg: 'rgba(30,41,59,0.5)' };
+  if (state.phase === 'scores' && state.activeRow !== null) {
+    if (i > state.activeRow || (i === state.activeRow && state.activeCol !== null && j > state.activeCol)) {
+      return { text: '—', bg: 'rgba(30,41,59,0.5)' };
+    }
+  }
   if (state.phase === 'scores' || state.phase === 'mask') {
     const s = state.scores[i][j];
     if (!Number.isFinite(s)) return { text: '-∞', bg: 'rgba(15,23,42,0.9)' };
@@ -87,19 +91,28 @@ function AttentionHeatmap({ state, queryIdx, onSelectQuery }: { state: SelfAtten
           </tr>
         </thead>
         <tbody>
-          {state.tokens.map((tok, i) => (
-            <tr key={i}>
-              <th className="text-left">
-                <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-1.5 py-1.5 text-left transition ${queryIdx === i || state.activeRow === i ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
-              </th>
-              {state.tokens.map((_, j) => {
-                const { text, bg } = cellDisplay(state, i, j);
-                return (
-                  <td key={j} style={{ backgroundColor: bg }} className={`h-8 rounded px-1 py-1 tabular-nums text-slate-100 transition-all duration-300 ${queryIdx === i || state.activeRow === i ? 'ring-1 ring-amber-400/40' : ''}`}>{text}</td>
-                );
-              })}
-            </tr>
-          ))}
+          {state.tokens.map((tok, i) => {
+            const isRowHi = state.activeRow !== null ? state.activeRow === i : queryIdx === i;
+            return (
+              <tr key={i}>
+                <th className="text-left">
+                  <button type="button" onClick={() => onSelectQuery(i)} className={`w-full truncate rounded px-1.5 py-1.5 text-left transition ${isRowHi ? 'bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/60' : 'bg-slate-800/60 text-slate-300 hover:bg-slate-800'}`}>{tok}</button>
+                </th>
+                {state.tokens.map((_, j) => {
+                  const { text, bg } = cellDisplay(state, i, j);
+                  const isCellHi = state.phase === 'scores' && state.activeRow === i && state.activeCol === j;
+                  const ringCls = isCellHi
+                    ? 'ring-2 ring-amber-300 font-bold'
+                    : isRowHi && state.phase !== 'scores'
+                      ? 'ring-1 ring-amber-400/40'
+                      : '';
+                  return (
+                    <td key={j} style={{ backgroundColor: bg }} className={`h-8 rounded px-1 py-1 tabular-nums text-slate-100 transition-all duration-300 ${ringCls}`}>{text}</td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -123,7 +136,7 @@ export function SelfAttentionView() {
   const showK = !(st.phase === 'qkv' && isAllZero(st.k));
   const showV = !(st.phase === 'qkv' && isAllZero(st.v));
   const qActiveRow = st.phase === 'scores' ? st.activeRow : null;
-  const kHighlightAll = st.phase === 'scores';
+  const kActiveRow = st.phase === 'scores' ? st.activeCol : null;
   const vHighlightAll = st.phase === 'output';
   const outActiveRow = st.phase === 'output' ? (st.activeRow ?? safeQuery) : null;
 
@@ -160,7 +173,7 @@ export function SelfAttentionView() {
         </div>
         <div className="grid gap-2.5 md:grid-cols-3">
           <QkvMatrix title="Q (Queries)" accent="text-sky-300" tokens={st.tokens} matrix={st.q} activeRow={qActiveRow} visible={() => true} tintRgb="56,189,248" />
-          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={null} highlightAll={kHighlightAll} visible={() => showK} tintRgb="167,139,250" />
+          <QkvMatrix title="K (Keys)" accent="text-violet-300" tokens={st.tokens} matrix={st.k} activeRow={kActiveRow} visible={() => showK} tintRgb="167,139,250" />
           <QkvMatrix title="V (Values)" accent="text-emerald-300" tokens={st.tokens} matrix={st.v} activeRow={null} highlightAll={vHighlightAll} visible={() => showV} tintRgb="52,211,153" />
         </div>
         <div className="grid gap-2.5 lg:grid-cols-[1.25fr_1fr]">

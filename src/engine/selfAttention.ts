@@ -26,6 +26,7 @@ export interface SelfAttentionSnapshot {
   readonly weights: Matrix;
   readonly output: Matrix;
   readonly activeRow: number | null;
+  readonly activeCol: number | null;
 }
 
 export const ATTENTION_SCENARIOS: readonly AttentionScenario[] = [
@@ -99,6 +100,7 @@ function makeStep(
       weights: cloneMat(state.weights),
       output: cloneMat(state.output),
       activeRow: state.activeRow,
+      activeCol: state.activeCol,
     },
   };
 }
@@ -133,25 +135,32 @@ export function generateSelfAttentionTrace(
     steps.push(makeStep(steps.length, desc, { ...base, ...override, ...s }));
   };
 
-  push(`1/3 Project token embeddings into Queries (Q = X · Wq).`, { phase: 'qkv', scores: empty, weights: empty, output: emptyOut, activeRow: null }, { k: Array.from({ length: n }, () => zeroVec), v: Array.from({ length: n }, () => Array.from({ length: dv }, () => 0)) });
-  push(`2/3 Project token embeddings into Keys (K = X · Wk).`, { phase: 'qkv', scores: empty, weights: empty, output: emptyOut, activeRow: null }, { v: Array.from({ length: n }, () => Array.from({ length: dv }, () => 0)) });
-  push(`3/3 Project token embeddings into Values (V = X · Wv).`, { phase: 'qkv', scores: empty, weights: empty, output: emptyOut, activeRow: null });
+  push(`1/3 Project token embeddings into Queries (Q = X · Wq).`, { phase: 'qkv', scores: empty, weights: empty, output: emptyOut, activeRow: null, activeCol: null }, { k: Array.from({ length: n }, () => zeroVec), v: Array.from({ length: n }, () => Array.from({ length: dv }, () => 0)) });
+  push(`2/3 Project token embeddings into Keys (K = X · Wk).`, { phase: 'qkv', scores: empty, weights: empty, output: emptyOut, activeRow: null, activeCol: null }, { v: Array.from({ length: n }, () => Array.from({ length: dv }, () => 0)) });
+  push(`3/3 Project token embeddings into Values (V = X · Wv).`, { phase: 'qkv', scores: empty, weights: empty, output: emptyOut, activeRow: null, activeCol: null });
 
   for (let r = 0; r < n; r += 1) {
-    const partialScores = rawScores.map((row, i) => (i <= r ? row : empty[i]));
-    push(`Score row "${scenario.tokens[r]}": dot(Q[${r}], K[j]) / √${dk} for all keys.`, { phase: 'scores', scores: partialScores, weights: empty, output: emptyOut, activeRow: r });
+    for (let c = 0; c < n; c += 1) {
+      const partialScores = rawScores.map((row, i) =>
+        row.map((val, j) => (i < r || (i === r && j <= c) ? val : 0)),
+      );
+      const qTok = scenario.tokens[r];
+      const kTok = scenario.tokens[c];
+      const dot = rawScores[r][c];
+      push(`score[${qTok}, ${kTok}] = dot(Q[${r}], K[${c}]) / √${dk} = ${dot.toFixed(2)}.`, { phase: 'scores', scores: partialScores, weights: empty, output: emptyOut, activeRow: r, activeCol: c });
+    }
   }
 
-  push(causalMask ? 'Apply causal mask: set future positions (j > i) to -∞ so tokens only attend left.' : 'Bidirectional mode: no causal mask applied (all tokens visible).', { phase: 'mask', scores: maskedScores, weights: empty, output: emptyOut, activeRow: null });
+  push(causalMask ? 'Apply causal mask: set future positions (j > i) to -∞ so tokens only attend left.' : 'Bidirectional mode: no causal mask applied (all tokens visible).', { phase: 'mask', scores: maskedScores, weights: empty, output: emptyOut, activeRow: null, activeCol: null });
 
   for (let r = 0; r < n; r += 1) {
     const partialWeights = weights.map((row, i) => (i <= r ? row : empty[i]));
-    push(`Softmax row "${scenario.tokens[r]}": normalize scores into weights summing to 1.00.`, { phase: 'softmax', scores: maskedScores, weights: partialWeights, output: emptyOut, activeRow: r });
+    push(`Softmax row "${scenario.tokens[r]}": normalize scores into weights summing to 1.00.`, { phase: 'softmax', scores: maskedScores, weights: partialWeights, output: emptyOut, activeRow: r, activeCol: null });
   }
 
   for (let r = 0; r < n; r += 1) {
     const partialOut = output.map((row, i) => (i <= r ? row : emptyOut[i]));
-    push(`Output "${scenario.tokens[r]}": weighted sum of V vectors using attention row ${r}.`, { phase: 'output', scores: maskedScores, weights, output: partialOut, activeRow: r });
+    push(`Output "${scenario.tokens[r]}": weighted sum of V vectors using attention row ${r}.`, { phase: 'output', scores: maskedScores, weights, output: partialOut, activeRow: r, activeCol: null });
   }
 
   return { algorithm: 'Self-Attention (Q, K, V)', complexity: { time: 'O(n² · d)', space: 'O(n²)' }, steps };
