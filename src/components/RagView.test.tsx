@@ -39,6 +39,18 @@ describe('RagView', () => {
     expect(answer).toHaveTextContent('[shipping-times]');
   });
 
+  it('jumps to the new answer when a control changes partway through a run', () => {
+    openTrack();
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    for (const change of [() => set('Token budget', '1200'), () => set('Top-k', '5'), () => click('Rerank: ON'), () => click('Easy Question')]) {
+      click('Reset');
+      expect(screen.getByTestId('rag-answer')).toHaveTextContent('Answer pending');
+      change();
+      expect(screen.getByTestId('rag-answer')).toHaveTextContent('Grounded answer');
+    }
+  });
+
   it('holds the answer back until its step and highlights the matching code line', () => {
     openTrack();
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
