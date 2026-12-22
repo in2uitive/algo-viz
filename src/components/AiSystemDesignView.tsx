@@ -3,7 +3,7 @@ import { LlmServingView } from './LlmServingView';
 import { RagView } from './RagView';
 
 const MODULES = [
-  { label: 'RAG Pipeline', View: RagView },
+  { label: 'RAG Retrieval', View: RagView },
   { label: 'LLM Serving', View: LlmServingView },
 ];
 

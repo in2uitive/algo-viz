@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RAG_CODE } from '../engine/pseudocode';
-import { RAG_CHUNKS, RAG_SCENARIOS, generateRagTrace, type RagScenario, type RagSnapshot, type RagStatus } from '../engine/rag';
+import { RAG_CHUNKS, RAG_SCENARIOS, generateRagTrace, type RagOptions, type RagPhase, type RagScenario, type RagSnapshot, type RagStatus } from '../engine/rag';
 import { DEFAULT_SPEED_MS, clampStepIndex } from '../engine/trace';
 import { CodePanel } from './CodePanel';
 import { PlaybackControls } from './PlaybackControls';
@@ -15,6 +15,51 @@ const STATUS_STYLE: Readonly<Record<RagStatus, string>> = {
   dropped: 'bg-rose-950 text-rose-300',
 };
 const SELECT = 'rounded-md border border-slate-700 bg-slate-800 px-2 py-1 font-mono text-slate-100';
+
+const STAGES: readonly { phase: RagPhase; label: string }[] = [
+  { phase: 'embed', label: 'Embed' },
+  { phase: 'score', label: 'Score' },
+  { phase: 'retrieve', label: 'Top-k' },
+  { phase: 'rerank', label: 'Rerank' },
+  { phase: 'pack', label: 'Pack' },
+  { phase: 'answer', label: 'Answer' },
+];
+
+function Flowchart({ state, scenario, topK, budget, rerank }: { state: RagSnapshot; scenario: RagScenario } & RagOptions) {
+  const active = STAGES.findIndex((s) => s.phase === state.phase);
+  const source = state.rows.find((r) => r.id === scenario.answerId);
+  const lostAt = source?.status === 'skipped' ? 'retrieve' : source?.status === 'dropped' ? 'pack' : null;
+  const detail: Readonly<Record<RagPhase, string>> = {
+    embed: 'question to vector',
+    score: `against ${state.rows.length} chunks`,
+    retrieve: `keep ${topK} of ${state.rows.length}`,
+    rerank: rerank ? `reorder those ${topK}` : 'off, skipped',
+    pack: `${state.usedTokens}/${budget} tokens`,
+    answer: state.outcome === null ? 'from context only' : state.outcome === 'grounded' ? 'grounded' : 'not found',
+  };
+  const tone = (phase: RagPhase, i: number) => {
+    if (phase === lostAt) return 'border-rose-500/60 bg-rose-950/40 text-rose-200';
+    if (i === active) return 'border-amber-400 bg-amber-950/40 text-amber-200';
+    if (phase === 'rerank' && !rerank) return 'border-dashed border-slate-700 text-slate-500';
+    return i < active ? 'border-indigo-500/40 bg-indigo-950/35 text-indigo-200' : 'border-slate-800 bg-slate-900/50 text-slate-500';
+  };
+  return (
+    <div data-testid="rag-flow" className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2 font-mono text-[10px] sm:p-2.5">
+      <p className="rounded-md border border-dashed border-slate-700 px-2 py-1 text-slate-400">Done beforehand, not covered here: docs → chunks → embed → vector index (searched in step 2)</p>
+      <ol className="grid grid-cols-3 gap-1.5 lg:grid-cols-6">
+        {STAGES.map(({ phase, label }, i) => (
+          <li key={phase} aria-current={i === active ? 'step' : undefined} className="flex items-center gap-1.5">
+            <div className={`flex-1 self-stretch rounded-md border px-2 py-1 transition ${tone(phase, i)} ${i === active ? 'ring-1 ring-amber-400/50' : ''}`}>
+              <div className="font-semibold">{i + 1}. {label}</div>
+              <div className="opacity-80">{phase === lostAt ? 'right chunk lost' : detail[phase]}</div>
+            </div>
+            <span aria-hidden="true" className={`text-sm font-bold ${i === STAGES.length - 1 ? 'invisible' : 'text-slate-400'}`}>→</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 function ChunkTable({ state }: { state: RagSnapshot }) {
   return (
@@ -79,7 +124,7 @@ export function RagView() {
     <div className="space-y-4">
       <ProblemBanner
         testId="rag-banner"
-        title="RAG Pipeline (Retrieval-Augmented Generation)"
+        title="RAG Retrieval (Retrieval-Augmented Generation at Query Time)"
         realWorldUses="Support bots, internal search, docs assistants"
         goal="Answer from your own documents: find the few chunks that matter, put them in the prompt, and have the model cite them or say it does not know."
         whenToUse="Use when answers depend on private or changing documents. Skip it when all the material fits in one prompt."
@@ -103,6 +148,7 @@ export function RagView() {
           <button type="button" aria-pressed={rerank} onClick={() => { setRerank(!rerank); showResult(); }} className={`rounded-md border px-3 py-1.5 font-medium transition ${rerank ? 'border-indigo-400/60 bg-indigo-600 text-white' : 'border-slate-700 bg-slate-800 text-slate-300'}`}>Rerank: {rerank ? 'ON' : 'OFF'}</button>
         </div>
         <p className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-300">Question: <span className="font-semibold text-slate-100">{scenario.question}</span> <span className="font-mono text-[11px] text-sky-300">embeds to [{scenario.vec.join(', ')}]</span></p>
+        <Flowchart state={step.state} scenario={scenario} topK={topK} budget={budget} rerank={rerank} />
         <ChunkTable state={step.state} />
         <PromptAndAnswer state={step.state} scenario={scenario} budget={budget} />
       </section>

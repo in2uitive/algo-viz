@@ -115,5 +115,5 @@ export function generateRagTrace(scenario: RagScenario, { topK, budget, rerank }
   if (source?.status === 'packed') push('answer', `Grounded: ${source.id} is in the prompt, so the model can answer and cite it.`, source.id, 'grounded');
   else push('answer', `Not found: ${missingReason(source, topK)}`, null, 'not-found');
 
-  return { algorithm: 'RAG Pipeline', complexity: { time: 'O(n · d) scan', space: 'O(n · d)' }, steps };
+  return { algorithm: 'RAG Retrieval', complexity: { time: 'O(n · d) scan', space: 'O(n · d)' }, steps };
 }
