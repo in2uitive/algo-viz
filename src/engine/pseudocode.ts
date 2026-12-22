@@ -409,3 +409,17 @@ export const RAG_CODE: CodeTemplate = {
     { id: 'answer', text: 'return llm(question, context)  # cite a chunk or say "not found"', blankHint: 'Answer only from the packed chunks' },
   ],
 };
+
+// Line ids match ServingPhase, so the view highlights state.phase directly.
+export const LLM_SERVING_CODE: CodeTemplate = {
+  title: 'def serve(queue, slots=3, continuous=True):',
+  useCase: 'Decide at every token step which requests share the GPU',
+  lines: [
+    { id: 'init', text: 'batch = []' },
+    { id: 'loop', text: 'while queue or batch:  # one pass is one tick' },
+    { id: 'admit', text: '    if continuous or not batch: batch += queue.take(slots - len(batch))  # real servers also check KV-cache memory', blankHint: 'Let waiting requests in; static only refills an empty batch' },
+    { id: 'decode', text: '    model.next_token(batch)  # one token for every request in the batch', blankHint: 'Run one forward pass for the whole batch' },
+    { id: 'free', text: '    batch = [r for r in batch if not r.done]  # finished requests leave', blankHint: 'Take finished requests out of the batch' },
+    { id: 'done', text: 'return  # every request has its answer' },
+  ],
+};
