@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AiSystemDesignView } from './components/AiSystemDesignView';
 import { DpView } from './components/DpView';
 import { GraphView } from './components/GraphView';
 import { HashingView } from './components/HashingView';
@@ -7,13 +8,14 @@ import { LlmView } from './components/LlmView';
 import { SortingView } from './components/SortingView';
 import { SystemDesignView } from './components/SystemDesignView';
 
-type Track = 'algorithms' | 'system-design' | 'llm';
+type Track = 'algorithms' | 'system-design' | 'llm' | 'ai-system-design';
 type AlgoModule = 'sorting' | 'hashing' | 'dp' | 'heap' | 'graph';
 
 const TRACKS: readonly { id: Track; label: string }[] = [
   { id: 'algorithms', label: 'Algorithms' },
   { id: 'system-design', label: 'System Design' },
   { id: 'llm', label: 'LLM' },
+  { id: 'ai-system-design', label: 'AI System Design' },
 ];
 
 const ALGO_TABS: readonly { id: AlgoModule; label: string }[] = [
@@ -84,8 +86,10 @@ export function App() {
           </div>
         ) : activeTrack === 'system-design' ? (
           <SystemDesignView />
-        ) : (
+        ) : activeTrack === 'llm' ? (
           <LlmView />
+        ) : (
+          <AiSystemDesignView />
         )}
       </main>
     </div>

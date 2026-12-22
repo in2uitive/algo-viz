@@ -395,3 +395,17 @@ export function activeKvCacheLine(state: KvCacheSnapshot): string | null {
   if (state.phase === 'lookup') return 'lookup';
   return state.useCache ? 'append' : 'compute';
 }
+
+// Line ids match RagPhase, so the view highlights state.phase directly.
+export const RAG_CODE: CodeTemplate = {
+  title: 'def answer(question, index, k=3, budget=800, rerank=True):',
+  useCase: 'Retrieve, rerank, fit the prompt, then answer with a citation',
+  lines: [
+    { id: 'embed', text: 'q = embed(question)  # same model that embedded the chunks', blankHint: 'Turn the question into a vector' },
+    { id: 'score', text: 'scores = [cosine(q, c.vec) for c in index]  # real stores use an ANN index', blankHint: 'Compare the question with every stored chunk' },
+    { id: 'retrieve', text: 'hits = top_k(index, scores, k)  # cheap, but can rank a near miss first', blankHint: 'Keep the k nearest chunks' },
+    { id: 'rerank', text: 'if rerank: hits = cross_encoder.sort(question, hits)  # slower, reads both texts together', blankHint: 'Reorder the kept chunks by real relevance' },
+    { id: 'pack', text: 'context = fit_to_budget(hits, budget)  # skip what does not fit', blankHint: 'Add chunks in order until the token budget is spent' },
+    { id: 'answer', text: 'return llm(question, context)  # cite a chunk or say "not found"', blankHint: 'Answer only from the packed chunks' },
+  ],
+};
